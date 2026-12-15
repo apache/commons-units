@@ -67,9 +67,9 @@ import java.util.regex.Pattern;
  * <pre>{@code
  * DataSize limit = DataSize.parse("1 KiB");
  * DataSize actual = DataSize.ofBytes(1025);
- * limit.equals(DataSize.ofBytes(1024));               // true
+ * limit.equals(DataSize.ofBytes(1024));                // true
  * boolean exceedsLimit = actual.compareTo(limit) > 0;  // true
- * actual.to(DataUnit.KIBIBYTES);                      // 1
+ * actual.to(DataUnit.KIBIBYTES);                       // 1
  * }</pre>
  *
  * <h2>Choosing a conversion</h2>
