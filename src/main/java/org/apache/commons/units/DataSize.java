@@ -196,26 +196,27 @@ public final class DataSize implements Comparable<DataSize>, Serializable {
      * </p>
      *
      * <p>
-     * Decimal and binary units retain their distinct meanings: {@code kB} denotes 1000 bytes and {@code KiB} denotes 1024 bytes.
+     * One decimal kilobyte ({@code kB}) is 1,000 bytes and one binary kibibyte ({@code KiB}) is 1,024 bytes.
      * </p>
      *
      * <p>
-     * Negative amounts allow textual changes in data usage to be parsed directly. For example, {@code "-2 MiB"} can represent a reduction of 2 MiB in storage
-     * usage. The sign is preserved in the resulting byte count, and {@link #isNegative()} can be used when an application requires a non-negative size.
+     * A negative amount such as {@code "-2 MiB"} can represent a decrease in storage usage. Nonzero amounts retain their sign.
+     * All forms of zero, including {@code "-0 KiB"}, return {@link #ZERO}. Use {@link #isNegative()} to reject negative sizes.
      * </p>
      *
      * <pre>{@code
-     * DataSize.parse("42").toBytes()            // 42
-     * DataSize.parse("42 BYTES").toBytes()      // 42
-     * DataSize.parse("2kB").toBytes()           // 2000
-     * DataSize.parse("2 KILOBYTES").toBytes()   // 2000
-     * DataSize.parse("2KiB").toBytes()          // 2048
-     * DataSize.parse("2 KIBIBYTES").toBytes()   // 2048
-     * DataSize.parse("+3 MB").toBytes()         // 3000000
-     * DataSize.parse("-2 MEBIBYTES").toBytes()  // -2097152
-     * DataSize.parse("00042").toBytes()         // 42
-     * DataSize.parse("+0002 kB").toBytes()      // 2000
-     * DataSize.parse("-0002 KIBIBYTES").toBytes() // -2048
+     * DataSize.parse("42").toBytes();               // 42
+     * DataSize.parse("42 BYTES").toBytes();         // 42
+     * DataSize.parse("2kB").toBytes();              // 2000
+     * DataSize.parse("2 KILOBYTES").toBytes();      // 2000
+     * DataSize.parse("2KiB").toBytes();             // 2048
+     * DataSize.parse("2 KIBIBYTES").toBytes();      // 2048
+     * DataSize.parse("+3 MB").toBytes();            // 3000000
+     * DataSize.parse("-2 MEBIBYTES").toBytes();     // -2097152
+     * DataSize.parse("00042").toBytes();            // 42
+     * DataSize.parse("+0002 kB").toBytes();         // 2000
+     * DataSize.parse("-0002 KIBIBYTES").toBytes();  // -2048
+     * DataSize.parse("-0 KiB").toBytes();           // 0
      * }</pre>
      *
      * @param text The text to parse, not null.
@@ -355,8 +356,8 @@ public final class DataSize implements Comparable<DataSize>, Serializable {
      * Converts this data size to whole units by truncating toward zero.
      *
      * <p>
-     * Use this method when you can discard any remaining bytes. For example, 1500 bytes converts to 1 kilobyte, and -1500 bytes converts to -1 kilobyte.
-     * Use {@link #toExact(DataUnit)} to reject a fractional result.
+     * Use this method when you can discard any remaining bytes. For example, a size of 1,500 bytes converts to 1 kilobyte,
+     * and a size of -1,500 bytes converts to -1 kilobyte. Use {@link #toExact(DataUnit)} to reject a fractional result.
      * </p>
      *
      * @param unit The target unit, not null.
