@@ -25,10 +25,10 @@
  | commons-build-plugin/trunk/src/main/resources/commons-xdoc-templates |
  +======================================================================+
  |                                                                      |
- | 1) Re-generate using: mvn commons-build:readme-md                    |
+ | 1) Regenerate using: mvn commons-build:readme-md                     |
  |                                                                      |
- | 2) Set the following properties in the component's pom:              |
- |    - commons.componentid (required, alphabetic, lower case)          |
+ | 2) Set the following properties in the component's POM:              |
+ |    - commons.componentid (required, alphabetic, lowercase)           |
  |    - commons.release.version (required)                              |
  |                                                                      |
  | 3) Example Properties                                                |
@@ -41,7 +41,7 @@
  +======================================================================+
 --->
 Apache Commons Units
-====================
+===================
 
 [![Java CI](https://github.com/apache/commons-units/actions/workflows/maven.yml/badge.svg)](https://github.com/apache/commons-units/actions/workflows/maven.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/org.apache.commons/commons-units?label=Maven%20Central)](https://search.maven.org/artifact/org.apache.commons/commons-units)
@@ -49,31 +49,7 @@ Apache Commons Units
 [![CodeQL](https://github.com/apache/commons-units/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/apache/commons-units/actions/workflows/codeql-analysis.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apache/commons-units/badge)](https://scorecard.dev/viewer/?uri=github.com/apache/commons-units)
 
-Apache Commons Units represents data sizes as signed byte counts. It requires Java 8 or later and has no runtime dependencies.
-
-```java
-import org.apache.commons.units.DataSize;
-import org.apache.commons.units.DataUnit;
-
-DataSize.parse("2 kB").toBytes();                      // 2000
-DataSize.parse("2 KiB").toBytes();                     // 2048
-DataSize.of(1, DataUnit.MEBIBYTES).toBytes();          // 1048576
-DataSize.ofBytes(-1500).to(DataUnit.KILOBYTES);        // -1
-DataSize.parse("128 kB").toExact(DataUnit.KIBIBYTES);  // 125
-
-DataSize buffer = DataUnit.KIBIBYTES.of(64);
-buffer.isPositive();                      // true
-buffer.isMultipleOf(DataUnit.KILOBYTES);  // false
-buffer.toBytesIntExact();                 // 65536
-buffer.toIntExact(DataUnit.KIBIBYTES);    // 64
-```
-
-Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
-Use `to(unit)` to truncate toward zero or `toExact(unit)` to require a whole number of units.
-Use `isMultipleOf(unit)` to check whether the conversion would discard any bytes.
-For an API that accepts an `int`, use `toBytesIntExact()` for bytes or `toIntExact(unit)` for a specific unit.
-Exact conversions throw `ArithmeticException` if the result would discard bytes or exceed the range of the return type.
-Creating a size outside the range of a Java `long` also throws `ArithmeticException`.
+Apache Commons Units provides immutable data sizes with explicit decimal and binary units.
 
 Documentation
 -------------
@@ -84,15 +60,15 @@ Questions related to the usage of Apache Commons Units should be posted to the [
 
 Getting the latest release
 --------------------------
-You can download source and binaries from our [download page](https://commons.apache.org/proper/commons-units/download_units.cgi).
+You can download the source and binaries from our [download page](https://commons.apache.org/proper/commons-units/download_units.cgi).
 
-Alternatively, you can pull it from the central Maven repositories:
+Alternatively, you can get the latest release from Maven Central:
 
 ```xml
 <dependency>
   <groupId>org.apache.commons</groupId>
   <artifactId>commons-units</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.0.0</version>
 </dependency>
 ```
 
@@ -108,13 +84,13 @@ Contributing
 ------------
 
 We accept pull requests via GitHub. The [developer mailing list](https://commons.apache.org/mail-lists.html) is the main channel of communication for contributors.
-There are some guidelines which will make applying PRs easier for us:
+These guidelines will make applying PRs easier for us:
 + No tabs! Please use spaces for indentation.
 + Respect the existing code style for each file.
 + Create minimal diffs: disable on-save actions like reformatting source code or organizing imports. If you feel the source code should be reformatted, create a separate PR for this change.
 + Provide JUnit tests for your changes and make sure your changes don't break any existing tests by running `mvn`.
-+ Before you push a PR, run `mvn` (without arguments). This runs the default goal which contains all build checks.
-+ To see the code coverage report, regardless of coverage failures, run `mvn clean site -Dcommons.jacoco.haltOnFailure=false -Pjacoco`
++ Before you push a PR, run `mvn` (without arguments). This runs the default goal, which includes all build checks.
++ To see the code coverage report, regardless of coverage failures, run `mvn clean site -Dcommons.jacoco.haltOnFailure=false -Pjacoco`.
 
 If you plan to contribute on a regular basis, please consider filing a [contributor license agreement](https://www.apache.org/licenses/#clas).
 You can learn more about contributing via GitHub in our [contribution guidelines](CONTRIBUTING.md).
@@ -127,13 +103,13 @@ See the `NOTICE.txt` file for required notices and attributions.
 
 Donating
 --------
-You like Apache Commons Units? Then [donate back to the ASF](https://www.apache.org/foundation/contributing.html) to support development.
+Do you like Apache Commons Units? Then [donate back to the ASF](https://www.apache.org/foundation/contributing.html) to support development.
 
 Additional Resources
 --------------------
 
 + [Apache Commons Homepage](https://commons.apache.org/)
-+ [Apache Issue Tracker (JIRA)](https://issues.apache.org/jira/browse/LANG)
++ [Apache Issue Tracker (JIRA)](https://issues.apache.org/jira/browse/UNITS)
 + [Apache Commons Slack Channel](https://the-asf.slack.com/archives/C60NVB8AD)
 
 Apache Commons Components

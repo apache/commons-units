@@ -39,14 +39,21 @@ Thank you.
 
 Security fixes are applied to the **1.x** release line.
 
+## Release status
+
+Apache Commons Units is preparing its first release. There are no released versions or published fixes to list.
+
 ## Security Model
 
 This section amends the [Apache Commons security model](https://commons.apache.org/security.html#Security_Model) for this component.
 
 Read the [Apache Commons Secure XML Threat Model](threat_model.html):
-it states what the securing guarantees,
-what falls outside it,
-and the disposition a report receives.
+it states what the securing guarantees, what falls outside it, and the disposition a report receives.
+
+`DataSize.parse` accepts signed sizes, including zero. Applications that use a size as a resource limit
+should check the allowed range before using the value. Use `isPositive()` when a limit must be greater than zero.
+Use `compareTo` to check the upper bound in bytes. For example, a size of 1,025 bytes exceeds a 1 KiB limit even though
+`to(DataUnit.KIBIBYTES)` returns 1.
 
 ## Security Vulnerabilities
 

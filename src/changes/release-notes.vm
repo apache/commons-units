@@ -49,7 +49,7 @@ $release.description.replaceAll("  ", "
 ## set up indent sizes. Only change indent1
 #set($props=${project.properties})
 #set($jiralen=$props.get("commons.jira.id").length())
-## indent1 =   LANG-nnnn:
+## Reserve space for an issue key such as UNITS-1234 followed by a colon.
 #set($blanklen=$jiralen+6)## +6 for "-nnnn:"
 ## must be at least as long as the longest JIRA id
 #set($blanks="                                  ")
@@ -125,7 +125,7 @@ patches, or suggestions for improvement, see the ${project.name} website:
 
 ${project.url}
 
-Download page: ${project.url}download_lang.cgi
+Download page: ${project.url}download_units.cgi
 
 Have fun!
 Apache Commons Team
