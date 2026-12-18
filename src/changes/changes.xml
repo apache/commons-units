@@ -24,7 +24,7 @@ limitations under the License.
   <body>
     <release version="1.0.0" date="YYYY-MM-DD" description="This is the first release. Java 8 or later is required.">
       <!-- ADD -->
-      <action type="add" dev="ggregory" due-to="Gary Gregory">This is the first release. Java 8 or later is required.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add DataSize and DataUnit to represent, parse, compare, and convert data sizes in decimal and binary units.</action>
     </release>
   </body>
 </document>
