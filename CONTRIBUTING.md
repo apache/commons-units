@@ -60,7 +60,7 @@ Making Changes
 --------------
 
 + Create a _topic branch_ for your isolated work.
-  * Usually, you should base your branch on the `master` branch.
+  * Usually, you should base your branch on the `main` branch.
   * A good topic branch name can be the JIRA bug ID plus a keyword, for example, `UNITS-123-InputStream`.
   * If you have submitted multiple JIRA issues, try to maintain separate branches and pull requests.
 + Make commits of logical units.
