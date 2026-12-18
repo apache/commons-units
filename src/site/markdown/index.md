@@ -37,11 +37,15 @@ buffer.toIntExact(DataUnit.KIBIBYTES);    // 64
 ```
 
 Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
-Use `to(unit)` to truncate toward zero or `toExact(unit)` to require a whole number of units.
-Use `isMultipleOf(unit)` to check whether the conversion would discard any bytes.
-For an API that accepts an `int`, use `toBytesIntExact()` for bytes or `toIntExact(unit)` for a specific unit.
-Exact conversions throw `ArithmeticException` if the result would discard bytes or exceed the range of the return type.
-Creating a size outside the range of a Java `long` also throws `ArithmeticException`.
+
+- Use `to(unit)` to count whole units, truncating toward zero. Use `isMultipleOf(unit)` to check whether the size is a whole number of units.
+- Use `toExact(unit)` for a `long` result or `toIntExact(unit)` for an `int` result when every byte must be preserved.
+  Use `toBytesIntExact()` for an `int` byte count. Exact conversions throw `ArithmeticException` if they would discard bytes or overflow the result type.
+
+`DataSize.parse` ignores leading zeros when counting digits. It throws `IllegalArgumentException` for more than 19 digits
+and `NumberFormatException` for a 19-digit amount outside the `long` range, such as `9223372036854775808`.
+If the amount fits in a `long` but the byte count overflows, as in `8 EiB`, `DataSize.parse`, `DataSize.of`, and `DataUnit.of`
+throw `ArithmeticException`.
 
 See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API
 and the [unit table](apidocs/org/apache/commons/units/DataUnit.html) for supported symbols.
