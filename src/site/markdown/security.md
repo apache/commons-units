@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
-# Apache Commons Units XML Security
+# Apache Commons Units Security
 
 For information about reporting or asking questions about security,
 please see [Apache Commons Security](https://commons.apache.org/security.html).
@@ -34,10 +34,6 @@ If you have encountered an unlisted security vulnerability or other unexpected b
 or if the descriptions here are incomplete,
 please report them privately to the Apache Security Team.
 Thank you.
-
-## Supported Versions
-
-Security fixes are applied to the **1.x** release line.
 
 ## Release status
 

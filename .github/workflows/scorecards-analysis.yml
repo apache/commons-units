@@ -18,7 +18,7 @@ name: "Scorecards supply-chain security"
 on:
   branch_protection_rule:
   push:
-    branches: [ "master" ]
+    branches: [ "main" ]
 
 permissions: read-all
 
