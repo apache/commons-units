@@ -29,7 +29,8 @@
  |                                                                      |
  | 2) Set the following properties in the component's POM:              |
  |    - commons.componentid (required, alphabetic, lowercase)           |
- |    - commons.release.version (required)                              |
+ |    - commons.release.published (optional, defaults to true)          |
+ |    - commons.release.version (required for published components)     |
  |                                                                      |
  | 3) Example Properties                                                |
  |                                                                      |
@@ -44,8 +45,6 @@ Apache Commons Units
 ===================
 
 [![Java CI](https://github.com/apache/commons-units/actions/workflows/maven.yml/badge.svg)](https://github.com/apache/commons-units/actions/workflows/maven.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/org.apache.commons/commons-units?label=Maven%20Central)](https://search.maven.org/artifact/org.apache.commons/commons-units)
-[![Javadocs](https://javadoc.io/badge/org.apache.commons/commons-units/1.0.0.svg)](https://javadoc.io/doc/org.apache.commons/commons-units/1.0.0)
 [![CodeQL](https://github.com/apache/commons-units/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/apache/commons-units/actions/workflows/codeql-analysis.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apache/commons-units/badge)](https://scorecard.dev/viewer/?uri=github.com/apache/commons-units)
 
@@ -58,19 +57,12 @@ More information can be found on the [Apache Commons Units homepage](https://com
 The [Javadoc](https://commons.apache.org/proper/commons-units/apidocs) can be browsed.
 Questions related to the usage of Apache Commons Units should be posted to the [user mailing list](https://commons.apache.org/mail-lists.html).
 
-Getting the latest release
---------------------------
-You can download the source and binaries from our [download page](https://commons.apache.org/proper/commons-units/download_units.cgi).
+Release status
+--------------
 
-Alternatively, you can get the latest release from Maven Central:
+Apache Commons Units has not yet published its first release.
 
-```xml
-<dependency>
-  <groupId>org.apache.commons</groupId>
-  <artifactId>commons-units</artifactId>
-  <version>1.0.0</version>
-</dependency>
-```
+You can build the component from source by following the instructions below.
 
 Building
 --------
@@ -90,7 +82,7 @@ These guidelines will make applying PRs easier for us:
 + Create minimal diffs: disable on-save actions like reformatting source code or organizing imports. If you feel the source code should be reformatted, create a separate PR for this change.
 + Provide JUnit tests for your changes and make sure your changes don't break any existing tests by running `mvn`.
 + Before you push a PR, run `mvn` (without arguments). This runs the default goal, which includes all build checks.
-+ To see the code coverage report, regardless of coverage failures, run `mvn clean site -Dcommons.jacoco.haltOnFailure=false -Pjacoco`.
++ To see the code coverage report, regardless of coverage failures, run `mvn clean verify site -Dcommons.jacoco.haltOnFailure=false -Pjacoco`.
 
 If you plan to contribute on a regular basis, please consider filing a [contributor license agreement](https://www.apache.org/licenses/#clas).
 You can learn more about contributing via GitHub in our [contribution guidelines](CONTRIBUTING.md).
