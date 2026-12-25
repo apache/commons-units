@@ -47,13 +47,27 @@
  *
  * <p>
  * Use {@link ByteSize#toBytes()} for an exact byte count or {@link ByteSize#to(ByteUnit)} to count whole units, truncating toward zero.
- * Use {@link ByteSize#toExact(ByteUnit)} when every byte must be accounted for. In the example above, {@link ByteSize#isMultipleOf(ByteUnit)}
- * returns {@code false} and {@code block.toExact(ByteUnit.KILOBYTES)} throws {@link ArithmeticException} because 96 bytes would be discarded.
+ * Use {@link ByteSize#toExact(ByteUnit)} when the result must be a whole number of units without losing any bytes.
+ * In the example above, {@link ByteSize#isMultipleOf(ByteUnit)} returns {@code false} and {@code block.toExact(ByteUnit.KILOBYTES)}
+ * throws {@link ArithmeticException} because 96 bytes would be discarded.
  * </p>
  *
  * <p>
+ * Use {@link ByteSize#toBigDecimal(ByteUnit)} to keep the fractional part. To round to a whole number of units,
+ * pass a {@link java.math.RoundingMode} to {@link ByteSize#to(ByteUnit, java.math.RoundingMode) ByteSize.to(ByteUnit, RoundingMode)}.
+ * For example, 4 KiB is exactly 4.096 kB. Storing that block in 1 kB chunks requires five chunks.
+ * </p>
+ *
+ * <pre>{@code
+ * ByteSize block = ByteUnit.KIBIBYTES.of(4);
+ * block.toBigDecimal(ByteUnit.KILOBYTES).toPlainString();  // "4.096"
+ * block.to(ByteUnit.KILOBYTES, RoundingMode.CEILING);      // 5
+ * }</pre>
+ *
+ * <p>
  * For APIs that take an {@code int}, use {@link ByteSize#toBytesIntExact()} for bytes or {@link ByteSize#toIntExact(ByteUnit)} for another unit.
- * Both methods check that the result fits in an {@code int}. Use {@link ByteSize#isPositive()} when the API also requires a size greater than zero.
+ * If rounding is acceptable, {@link ByteSize#toInt(ByteUnit, java.math.RoundingMode) ByteSize.toInt(ByteUnit, RoundingMode)}
+ * checks the range after rounding. A positive size can round to zero, so check the rounded count if the API requires a positive value.
  * </p>
  *
  * <h2>Bits and partial bytes</h2>

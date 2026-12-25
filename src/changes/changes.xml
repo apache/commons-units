@@ -26,6 +26,7 @@ limitations under the License.
       <!-- ADD -->
       <action type="add">Add BitSize to represent signed bit counts and convert them to whole bytes exactly or with a specified rounding mode.</action>
       <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize and ByteUnit to represent, parse, compare, and convert byte counts in decimal and binary units.</action>
+      <action type="add">Support explicit rounding with RoundingMode and exact fractional conversions with BigDecimal in ByteSize.</action>
     </release>
   </body>
 </document>

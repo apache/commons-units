@@ -44,9 +44,13 @@ Apache Commons Units is preparing its first release. There are no released versi
 This section amends the [Apache Commons security model](https://commons.apache.org/security.html#Security_Model) for this component.
 
 `ByteSize.parse` accepts signed sizes, including zero. Applications that use a size as a resource limit
-should check the allowed range before using the value. Use `isPositive()` when a limit must be greater than zero.
+should check the allowed range before using the value. Use `isPositive()` to check the original byte count.
+If the receiving API requires a positive count in another unit, check the converted value too.
+For example, one byte rounds down to zero kibibytes.
+
 Use `compareTo` to check the upper bound in bytes. For example, a size of 1,025 bytes exceeds a 1 KiB limit even though
-`to(ByteUnit.KIBIBYTES)` returns 1.
+`to(ByteUnit.KIBIBYTES)` returns 1. When passing a limit to an API that accepts only whole units,
+use `toExact(unit)` or `toIntExact(unit)` to reject a partial unit. Rounding up could allow more bytes than requested.
 
 ## Security Vulnerabilities
 

@@ -43,15 +43,38 @@ buffer.toIntExact(ByteUnit.KIBIBYTES);    // 64
 
 Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
 
-- Use `to(unit)` to count whole units, truncating toward zero. Use `isMultipleOf(unit)` to check whether the size is a whole number of units.
-- Use `toExact(unit)` for a `long` result or `toIntExact(unit)` for an `int` result when every byte must be preserved.
-  Use `toBytesIntExact()` for an `int` byte count. Exact conversions throw `ArithmeticException` if they would discard bytes or overflow the result type.
-
 `ByteSize.parse` accepts a signed decimal integer and an optional unit. An omitted unit means bytes.
 The parser ignores leading zeros when counting digits. It throws `IllegalArgumentException` for more than 19 significant digits
 and `NumberFormatException` for a 19-digit amount outside the `long` range, such as `9223372036854775808`.
 If the amount fits in a `long` but the byte count overflows, as in `8 EiB`, `ByteSize.parse`, `ByteSize.of`, and `ByteUnit.of`
 throw `ArithmeticException`.
+
+## Converting to whole or fractional units
+
+A memory budget of 1,536 MiB holds one complete 1 GiB buffer. Storing 1,536 MiB of data takes two 1 GiB blocks.
+Use `toBigDecimal(unit)` to express the same size as exactly 1.5 GiB.
+
+```java
+import java.math.RoundingMode;
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
+
+ByteSize size = ByteUnit.MEBIBYTES.of(1536);
+size.to(ByteUnit.GIBIBYTES, RoundingMode.FLOOR);        // 1
+size.toInt(ByteUnit.GIBIBYTES, RoundingMode.CEILING);   // 2
+size.toBigDecimal(ByteUnit.GIBIBYTES).toPlainString();  // "1.5"
+```
+
+- `to(unit)` truncates toward zero, just like `to(unit, RoundingMode.DOWN)`. For -1,500 bytes, `DOWN` gives -1 kB and `FLOOR` gives -2 kB.
+- `to(unit, roundingMode)` returns a `long`. `toInt(unit, roundingMode)` returns an `int` and throws `ArithmeticException` if the rounded count overflows.
+- `toExact(unit)` and `toIntExact(unit)` use the same rules as `RoundingMode.UNNECESSARY`. A partial unit or an out-of-range result
+  causes an `ArithmeticException`. Use `isMultipleOf(unit)` to check divisibility before converting.
+- `toBytesIntExact()` checks that the original byte count fits in an `int`.
+- `toBigDecimal(unit)` preserves every byte because all supported unit sizes are powers of 10 or powers of 2.
+
+`ByteSize.parse("1536 MiB")` accepts the original integer amount. It rejects `"1.5 GiB"` because the amount is fractional.
+The `BigDecimal` returned by `toBigDecimal(unit)` carries no unit. To save a size as text and read it back with `ByteSize.parse`,
+use `ByteSize.toString()`. For example, 2 KiB is written as `2048B`.
 
 ## Bits and partial bytes
 

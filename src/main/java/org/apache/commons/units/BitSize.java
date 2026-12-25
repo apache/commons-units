@@ -248,39 +248,10 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
      * @see #toByteSize(RoundingMode)
      * @see #toBytesExact()
      * @see #toBytesInt(RoundingMode)
+     * @see ByteSize#to(ByteUnit, RoundingMode)
      */
     public long toBytes(final RoundingMode roundingMode) {
-        Objects.requireNonNull(roundingMode, "roundingMode");
-        final long whole = bits / Byte.SIZE;
-        final long remainder = bits % Byte.SIZE;
-        if (remainder == 0) {
-            return whole;
-        }
-        // Adjust the quotient, since adding to the bit count or taking its absolute value can overflow.
-        final long awayFromZero = whole + Long.signum(remainder);
-        final long fraction = Math.abs(remainder);
-        switch (roundingMode) {
-        case DOWN:
-            return whole;
-        case UP:
-            return awayFromZero;
-        case CEILING:
-            return remainder > 0 ? awayFromZero : whole;
-        case FLOOR:
-            return remainder < 0 ? awayFromZero : whole;
-        case HALF_DOWN:
-            return fraction > Byte.SIZE / 2 ? awayFromZero : whole;
-        case HALF_EVEN:
-            if (fraction == Byte.SIZE / 2) {
-                return whole % 2 == 0 ? whole : awayFromZero;
-            }
-            return fraction > Byte.SIZE / 2 ? awayFromZero : whole;
-        case HALF_UP:
-            return fraction >= Byte.SIZE / 2 ? awayFromZero : whole;
-        case UNNECESSARY:
-        default:
-            throw new ArithmeticException("Cannot convert " + this + " exactly to bytes");
-        }
+        return roundingMode == RoundingMode.UNNECESSARY ? toBytesExact() : ByteSize.divide(bits, Byte.SIZE, roundingMode);
     }
 
     /**
@@ -298,7 +269,10 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
      * @see #toBytesIntExact()
      */
     public long toBytesExact() {
-        return toBytes(RoundingMode.UNNECESSARY);
+        if (!isByteAligned()) {
+            throw new ArithmeticException("Cannot convert " + this + " exactly to bytes");
+        }
+        return bits / Byte.SIZE;
     }
 
     /**
@@ -335,7 +309,7 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
      * @see #toBytesInt(RoundingMode)
      */
     public int toBytesIntExact() {
-        return toBytesInt(RoundingMode.UNNECESSARY);
+        return Math.toIntExact(toBytesExact());
     }
 
     /**
@@ -383,7 +357,7 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
      * @see #toByteSize(RoundingMode)
      */
     public ByteSize toByteSizeExact() {
-        return toByteSize(RoundingMode.UNNECESSARY);
+        return ByteSize.ofBytes(toBytesExact());
     }
 
     /**

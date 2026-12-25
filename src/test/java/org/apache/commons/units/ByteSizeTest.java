@@ -30,7 +30,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.nio.CharBuffer;
 import java.util.Arrays;
 import java.util.Locale;
@@ -53,17 +55,18 @@ import org.junitpioneer.jupiter.WritesDefaultLocale;
  *
  * <p>
  * Uses {@link BigInteger} to check multiplication, division, and remainders independently of the range of a {@code long}.
+ * Checks fractional results by converting them back to bytes and uses {@link BigDecimal} to verify all rounding modes.
  * </p>
  */
 class ByteSizeTest {
 
     /**
-     * Checks divisibility, truncation and both exact conversions against arbitrary-precision division.
+     * Checks integer and decimal conversions against arbitrary-precision arithmetic.
      *
      * @param size The size to convert.
      * @param unit The target unit.
      */
-    private static void assertConversionsMatchBigInteger(final ByteSize size, final ByteUnit unit) {
+    private static void assertConversions(final ByteSize size, final ByteUnit unit) {
         final BigInteger[] result = BigInteger.valueOf(size.toBytes()).divideAndRemainder(BigInteger.valueOf(unit.getBytes()));
         final long quotient = result[0].longValueExact();
         final boolean exact = result[1].signum() == 0;
@@ -79,6 +82,24 @@ class ByteSizeTest {
             assertEquals(result[0].intValueExact(), size.toIntExact(unit), message);
         } else {
             assertThrows(ArithmeticException.class, () -> size.toIntExact(unit), message);
+        }
+        // Recover the original byte count without rounding, even for a fraction of an exbibyte.
+        final BigDecimal units = size.toBigDecimal(unit);
+        assertEquals(size.toBytes(), units.multiply(BigDecimal.valueOf(unit.getBytes())).longValueExact(), message);
+        for (final RoundingMode mode : RoundingMode.values()) {
+            final String context = message + " with " + mode;
+            if (!exact && mode == RoundingMode.UNNECESSARY) {
+                assertThrows(ArithmeticException.class, () -> size.to(unit, mode), context);
+                assertThrows(ArithmeticException.class, () -> size.toInt(unit, mode), context);
+            } else {
+                final long expected = units.setScale(0, mode).longValueExact();
+                assertEquals(expected, size.to(unit, mode), context);
+                if (expected >= Integer.MIN_VALUE && expected <= Integer.MAX_VALUE) {
+                    assertEquals((int) expected, size.toInt(unit, mode), context);
+                } else {
+                    assertThrows(ArithmeticException.class, () -> size.toInt(unit, mode), context);
+                }
+            }
         }
     }
 
@@ -370,6 +391,15 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"1500 B, KILOBYTES, '1.5 kB'", "1536 MiB, GIBIBYTES, '1.5 GiB'"})
+    void testParseRejectsFractionalOutput(final String input, final ByteUnit unit, final String fractional) {
+        final ByteSize size = ByteSize.parse(input);
+        assertEquals(fractional, size.toBigDecimal(unit).toPlainString() + " " + unit.getSymbol());
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse(fractional));
+        assertEquals(size, ByteSize.parse(size.toString()));
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {20, 21, 1000})
     void testParseTooManySignificantDigits(final int digits) {
         final String magnitude = "1" + repeat('0', digits - 1);
@@ -432,7 +462,7 @@ class ByteSizeTest {
     void testPrecisionBoundaries(final ByteUnit unit) {
         for (final long bytes : boundaryByteCounts().toArray()) {
             assertOfMatchesBigInteger(bytes, unit);
-            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
+            assertConversions(ByteSize.ofBytes(bytes), unit);
         }
     }
 
@@ -443,7 +473,7 @@ class ByteSizeTest {
         final Random random = new Random(0xDA7A51E);
         for (int i = 0; i < 256; i++) {
             final long bytes = random.nextLong();
-            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
+            assertConversions(ByteSize.ofBytes(bytes), unit);
             assertOfMatchesBigInteger(bytes, unit);
             // Scale the sample into the representable range so large units also exercise successful construction.
             assertOfMatchesBigInteger(bytes / unit.getBytes(), unit);
@@ -473,7 +503,7 @@ class ByteSizeTest {
     void testTo(final ByteUnit unit) {
         final long factor = unit.getBytes();
         for (final long bytes : new long[] {Long.MIN_VALUE, -factor - 1, -factor, -factor + 1, -1, 0, 1, factor - 1, factor, factor + 1, Long.MAX_VALUE}) {
-            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
+            assertConversions(ByteSize.ofBytes(bytes), unit);
         }
     }
 
@@ -490,10 +520,29 @@ class ByteSizeTest {
                 if (bytes.bitLength() < Long.SIZE) {
                     final ByteSize size = ByteSize.of(amount, source);
                     assertEquals(bytes.longValueExact(), size.toBytes());
-                    assertConversionsMatchBigInteger(size, target);
+                    assertConversions(size, target);
                 }
             }
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, EXBIBYTES, 0",
+        "100 B, KILOBYTES, 0.1",
+        "1500 B, KILOBYTES, 1.5",
+        "1500 B, KIBIBYTES, 1.46484375",
+        "-1500 B, KIBIBYTES, -1.46484375",
+        "1536 MiB, GIBIBYTES, 1.5",
+        "1500 MB, KIBIBYTES, 1464843.75",
+        "1 B, EXABYTES, 0.000000000000000001",
+        "1 B, EXBIBYTES, 0.000000000000000000867361737988403547205962240695953369140625",
+        "-9223372036854775808 B, EXBIBYTES, -8",
+        "9223372036854775807 B, EXABYTES, 9.223372036854775807",
+        "9223372036854775807 B, BYTES, 9223372036854775807"
+    })
+    void testToBigDecimal(final String input, final ByteUnit unit, final String expected) {
+        assertEquals(expected, ByteSize.parse(input).toBigDecimal(unit).toPlainString());
     }
 
     @ParameterizedTest
@@ -509,7 +558,7 @@ class ByteSizeTest {
 
     @ParameterizedTest
     @EnumSource(ByteUnit.class)
-    void testToExactBoundaries(final ByteUnit unit) {
+    void testToConversionBoundaries(final ByteUnit unit) {
         // Check the extreme whole units that fit in a long byte count and both sides of each int limit in the target unit.
         final long minimum = Long.MIN_VALUE / unit.getBytes();
         final long maximum = Long.MAX_VALUE / unit.getBytes();
@@ -519,12 +568,12 @@ class ByteSizeTest {
                 continue;
             }
             final long bytes = amount * unit.getBytes();
-            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
+            assertConversions(ByteSize.ofBytes(bytes), unit);
             if (bytes > Long.MIN_VALUE) {
-                assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes - 1), unit);
+                assertConversions(ByteSize.ofBytes(bytes - 1), unit);
             }
             if (bytes < Long.MAX_VALUE) {
-                assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes + 1), unit);
+                assertConversions(ByteSize.ofBytes(bytes + 1), unit);
             }
         }
     }
@@ -564,12 +613,31 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ByteUnit.class, names = {"KILOBYTES", "KIBIBYTES"})
-    void testToExactRemainders(final ByteUnit unit) {
-        // Exercise every possible signed remainder for the smallest decimal and binary prefixes.
-        for (long remainder = 1 - unit.getBytes(); remainder < unit.getBytes(); remainder++) {
-            assertConversionsMatchBigInteger(ByteSize.ofBytes(remainder), unit);
+    @EnumSource(value = ByteUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
+    void testToHalfUnitBoundaries(final ByteUnit unit) {
+        // Include both signs and even and odd quotients. One byte on either side of half an EiB matters.
+        for (long whole = 0; whole <= 3; whole++) {
+            final long half = whole * unit.getBytes() + unit.getBytes() / 2;
+            for (long bytes = half - 1; bytes <= half + 1; bytes++) {
+                assertConversions(ByteSize.ofBytes(bytes), unit);
+                assertConversions(ByteSize.ofBytes(-bytes), unit);
+            }
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ByteUnit.class, names = {"KILOBYTES", "KIBIBYTES", "MEGABYTES", "MEBIBYTES", "GIGABYTES", "GIBIBYTES"})
+    void testToIntChecksRangeAfterRounding(final ByteUnit unit) {
+        // Only these units can have a fractional part at either int limit within the long byte range.
+        final long factor = unit.getBytes();
+        final ByteSize above = ByteSize.ofBytes(Integer.MAX_VALUE * factor + factor / 2);
+        assertEquals(Integer.MAX_VALUE, above.toInt(unit, RoundingMode.HALF_DOWN));
+        assertThrows(ArithmeticException.class, () -> above.toInt(unit, RoundingMode.HALF_EVEN));
+        assertThrows(ArithmeticException.class, () -> above.toInt(unit, RoundingMode.CEILING));
+        final ByteSize below = ByteSize.ofBytes(Integer.MIN_VALUE * factor - factor / 2);
+        assertEquals(Integer.MIN_VALUE, below.toInt(unit, RoundingMode.HALF_EVEN));
+        assertThrows(ArithmeticException.class, () -> below.toInt(unit, RoundingMode.HALF_UP));
+        assertThrows(ArithmeticException.class, () -> below.toInt(unit, RoundingMode.FLOOR));
     }
 
     @Test
@@ -584,13 +652,35 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
+    @EnumSource(ByteUnit.class)
+    void testToNullRoundingMode(final ByteUnit unit) {
+        for (final ByteSize size : new ByteSize[] {ByteSize.ZERO, unit.of(1), ByteSize.ofBytes(-1)}) {
+            assertThrows(NullPointerException.class, () -> size.to(unit, null));
+            assertThrows(NullPointerException.class, () -> size.toInt(unit, null));
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(longs = {Long.MIN_VALUE, -1, 0, 1, Long.MAX_VALUE})
     void testToNullUnit(final long bytes) {
         final ByteSize size = ByteSize.ofBytes(bytes);
         assertThrows(NullPointerException.class, () -> size.isMultipleOf(null));
         assertThrows(NullPointerException.class, () -> size.to(null));
+        assertThrows(NullPointerException.class, () -> size.to(null, RoundingMode.DOWN));
+        assertThrows(NullPointerException.class, () -> size.toBigDecimal(null));
         assertThrows(NullPointerException.class, () -> size.toExact(null));
+        assertThrows(NullPointerException.class, () -> size.toInt(null, RoundingMode.DOWN));
         assertThrows(NullPointerException.class, () -> size.toIntExact(null));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ByteUnit.class, names = {"KILOBYTES", "KIBIBYTES"})
+    void testToRemainders(final ByteUnit unit) {
+        // Exercise every signed remainder with both even and odd quotients for the smallest decimal and binary prefixes.
+        final long limit = 2 * unit.getBytes();
+        for (long bytes = 1 - limit; bytes < limit; bytes++) {
+            assertConversions(ByteSize.ofBytes(bytes), unit);
+        }
     }
 
     @ParameterizedTest
