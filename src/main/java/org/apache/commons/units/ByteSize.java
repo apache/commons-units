@@ -81,6 +81,24 @@ import java.util.regex.Pattern;
  * if the bit count is a multiple of eight, or {@link BitSize#from(ByteSize)} if the byte count multiplied by eight fits in a {@code long}.
  * </p>
  *
+ * <h2>Arithmetic</h2>
+ *
+ * <p>
+ * Use {@link #plus(ByteSize)} and {@link #minus(ByteSize)} to add and subtract sizes with overflow checks.
+ * Dividing one {@code ByteSize} by another gives a unitless {@code long} count. Use {@link #dividedByExact(ByteSize)}
+ * for an exact integer quotient or {@link #dividedBy(ByteSize, RoundingMode)} to choose how to round.
+ * </p>
+ *
+ * <pre>{@code
+ * ByteSize header = ByteSize.ofBytes(512);
+ * ByteSize payload = ByteUnit.KIBIBYTES.of(1);
+ * ByteSize total = header.plus(payload);
+ * ByteSize record = ByteSize.ofBytes(512);
+ * total.toBytes();                      // 1536
+ * total.minus(header).equals(payload);  // true
+ * total.dividedByExact(record);         // 3
+ * }</pre>
+ *
  * <h2>Choosing a conversion</h2>
  *
  * <ul>
@@ -170,36 +188,43 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     private static final Pattern PARSE_PATTERN = Pattern.compile("([+-]?(?:0++|0*+[1-9][0-9]{0,18}))(?: ?([a-zA-Z]{1,9}))?");
 
     /**
-     * Divides a signed bit or byte count by a positive unit size and rounds to a whole number of units.
+     * Divides two signed counts for size arithmetic and unit conversions.
      *
-     * @param count The signed count.
-     * @param divisor The number of bits or bytes per target unit, always positive.
-     * @param roundingMode How to handle a partial unit, not null.
+     * @param count The dividend in bits or bytes.
+     * @param divisor The divisor in the same unit.
+     * @param roundingMode How to round the quotient, not null.
      * @return The rounded quotient.
-     * @throws ArithmeticException if rounding is necessary and the mode is {@link RoundingMode#UNNECESSARY}.
+     * @throws ArithmeticException if the divisor is zero, the quotient overflows a {@code long}, or rounding is necessary and the mode is
+     *         {@link RoundingMode#UNNECESSARY}.
      * @throws NullPointerException if {@code roundingMode} is null.
      */
     static long divide(final long count, final long divisor, final RoundingMode roundingMode) {
         Objects.requireNonNull(roundingMode, "roundingMode");
+        // The only integer division that overflows a long. Java would silently return Long.MIN_VALUE.
+        if (count == Long.MIN_VALUE && divisor == -1) {
+            throw new ArithmeticException("long overflow");
+        }
         final long whole = count / divisor;
         final long remainder = count % divisor;
         if (remainder == 0) {
             return whole;
         }
-        // Only the remainder needs an absolute value, so Long.MIN_VALUE is safe.
-        final long awayFromZero = whole + Long.signum(remainder);
+        // The truncated quotient can be zero, so determine the sign from the operands.
+        final boolean negative = (count < 0) != (divisor < 0);
+        final long awayFromZero = whole + (negative ? -1 : 1);
+        // Compare distances without doubling the remainder or taking the absolute value of Long.MIN_VALUE.
+        // The nonzero remainder is strictly smaller in magnitude than the divisor.
         final long magnitude = Math.abs(remainder);
-        // Compare the distances to the two nearest integers without doubling the remainder.
-        final long distance = divisor - magnitude;
+        final long distance = divisor > 0 ? divisor - magnitude : -(divisor + magnitude);
         switch (roundingMode) {
         case DOWN:
             return whole;
         case UP:
             return awayFromZero;
         case CEILING:
-            return remainder > 0 ? awayFromZero : whole;
+            return negative ? whole : awayFromZero;
         case FLOOR:
-            return remainder < 0 ? awayFromZero : whole;
+            return negative ? awayFromZero : whole;
         case HALF_DOWN:
             return magnitude > distance ? awayFromZero : whole;
         case HALF_EVEN:
@@ -334,6 +359,58 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     }
 
     /**
+     * Divides this size by another byte size and rounds the quotient to an integer.
+     *
+     * <p>
+     * Use this method to count blocks of any size. For example, a 1,025-byte entry fills two complete 512-byte records
+     * and needs a third record for the last byte. To count units such as kibibytes, use {@link #to(ByteUnit, RoundingMode)}.
+     * </p>
+     *
+     * <pre>{@code
+     * ByteSize entry = ByteSize.ofBytes(1025);
+     * ByteSize record = ByteSize.ofBytes(512);
+     * entry.dividedBy(record, RoundingMode.FLOOR);    // 2
+     * entry.dividedBy(record, RoundingMode.CEILING);  // 3
+     * entry.dividedByExact(record);                   // throws ArithmeticException
+     * }</pre>
+     *
+     * <p>
+     * Either size can be negative. For example, dividing 5 bytes by -2 bytes gives -2 with {@link RoundingMode#DOWN}
+     * and -3 with {@link RoundingMode#FLOOR}. Use {@link #dividedByExact(ByteSize)} to reject a fractional quotient.
+     * </p>
+     *
+     * @param divisor The nonzero byte size to divide by, not null.
+     * @param roundingMode How to round the quotient, not null.
+     * @return The rounded quotient, without a unit.
+     * @throws ArithmeticException if the divisor is zero, the quotient overflows a {@code long}, or rounding is necessary and the mode is
+     *         {@link RoundingMode#UNNECESSARY}.
+     * @throws NullPointerException if {@code divisor} or {@code roundingMode} is null.
+     * @see #dividedByExact(ByteSize)
+     */
+    public long dividedBy(final ByteSize divisor, final RoundingMode roundingMode) {
+        return divide(bytes, Objects.requireNonNull(divisor, "divisor").bytes, roundingMode);
+    }
+
+    /**
+     * Divides this size by another byte size without rounding.
+     *
+     * <p>
+     * Equivalent to {@code dividedBy(divisor, RoundingMode.UNNECESSARY)}. The byte count must be an exact multiple of the divisor's byte count.
+     * Dividing {@link Long#MIN_VALUE} bytes by -1 byte overflows a {@code long}.
+     * </p>
+     *
+     * @param divisor The nonzero byte size to divide by, not null.
+     * @return The exact integer quotient, without a unit.
+     * @throws ArithmeticException if the divisor is zero, the quotient has a fractional part, or the quotient overflows a {@code long}.
+     * @throws NullPointerException if {@code divisor} is null.
+     * @see #dividedBy(ByteSize, RoundingMode)
+     * @see #toExact(ByteUnit)
+     */
+    public long dividedByExact(final ByteSize divisor) {
+        return dividedBy(divisor, RoundingMode.UNNECESSARY);
+    }
+
+    /**
      * Tests whether another object is a byte size with the same byte count.
      *
      * @param obj The object to compare with, may be null.
@@ -412,6 +489,32 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      */
     public boolean isZero() {
         return bytes == 0;
+    }
+
+    /**
+     * Subtracts the given size from this size. The result can be negative.
+     *
+     * @param other The byte size to subtract, not null.
+     * @return The difference, not null.
+     * @throws ArithmeticException if the difference in bytes overflows a {@code long}.
+     * @throws NullPointerException if {@code other} is null.
+     * @see #plus(ByteSize)
+     */
+    public ByteSize minus(final ByteSize other) {
+        return ofBytes(Math.subtractExact(bytes, Objects.requireNonNull(other, "other").bytes));
+    }
+
+    /**
+     * Adds the given size to this size.
+     *
+     * @param other The byte size to add, not null.
+     * @return The sum, not null.
+     * @throws ArithmeticException if the sum in bytes overflows a {@code long}.
+     * @throws NullPointerException if {@code other} is null.
+     * @see #minus(ByteSize)
+     */
+    public ByteSize plus(final ByteSize other) {
+        return ofBytes(Math.addExact(bytes, Objects.requireNonNull(other, "other").bytes));
     }
 
     /**

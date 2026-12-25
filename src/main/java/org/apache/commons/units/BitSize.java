@@ -29,6 +29,24 @@ import java.util.Objects;
  * A negative count can represent a decrease in size. Equality, hashing, and natural ordering depend only on the signed bit count.
  * </p>
  *
+ * <h2>Arithmetic</h2>
+ *
+ * <p>
+ * Use {@link #plus(BitSize)} and {@link #minus(BitSize)} to add and subtract sizes with overflow checks.
+ * Dividing one {@code BitSize} by another gives a unitless {@code long} count. Use {@link #dividedByExact(BitSize)}
+ * for an exact integer quotient or {@link #dividedBy(BitSize, RoundingMode)} to choose how to round.
+ * </p>
+ *
+ * <pre>{@code
+ * BitSize header = BitSize.ofBits(8);
+ * BitSize data = BitSize.ofBits(24);
+ * BitSize sample = BitSize.ofBits(12);
+ * BitSize packet = header.plus(data);
+ * packet.toBits();                     // 32
+ * packet.minus(header).equals(data);   // true
+ * data.dividedByExact(sample);         // 2
+ * }</pre>
+ *
  * <h2>Converting bits to bytes</h2>
  *
  * <p>
@@ -149,6 +167,58 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
     }
 
     /**
+     * Divides this size by another bit size and rounds the quotient to an integer.
+     *
+     * <p>
+     * A 32-bit word holds two complete 12-bit samples. Storing 32 bits in 12-bit groups requires three groups.
+     * To count bytes, use {@link #toBytes(RoundingMode)}.
+     * </p>
+     *
+     * <pre>{@code
+     * BitSize word = BitSize.ofBits(32);
+     * BitSize sample = BitSize.ofBits(12);
+     * word.dividedBy(sample, RoundingMode.FLOOR);    // 2
+     * word.dividedBy(sample, RoundingMode.CEILING);  // 3
+     * word.dividedByExact(sample);                   // throws ArithmeticException
+     * }</pre>
+     *
+     * <p>
+     * Either size can be negative. For example, dividing 5 bits by -2 bits gives -2 with {@link RoundingMode#DOWN}
+     * and -3 with {@link RoundingMode#FLOOR}. Use {@link #dividedByExact(BitSize)} to reject a fractional quotient.
+     * </p>
+     *
+     * @param divisor The nonzero bit size to divide by, not null.
+     * @param roundingMode How to round the quotient, not null.
+     * @return The rounded quotient, without a unit.
+     * @throws ArithmeticException if the divisor is zero, the quotient overflows a {@code long}, or rounding is necessary and the mode is
+     *         {@link RoundingMode#UNNECESSARY}.
+     * @throws NullPointerException if {@code divisor} or {@code roundingMode} is null.
+     * @see #dividedByExact(BitSize)
+     */
+    public long dividedBy(final BitSize divisor, final RoundingMode roundingMode) {
+        return ByteSize.divide(bits, Objects.requireNonNull(divisor, "divisor").bits, roundingMode);
+    }
+
+    /**
+     * Divides this size by another bit size without rounding.
+     *
+     * <p>
+     * Equivalent to {@code dividedBy(divisor, RoundingMode.UNNECESSARY)}. The bit count must be an exact multiple of the divisor's bit count.
+     * Dividing {@link Long#MIN_VALUE} bits by -1 bit overflows a {@code long}.
+     * </p>
+     *
+     * @param divisor The nonzero bit size to divide by, not null.
+     * @return The exact integer quotient, without a unit.
+     * @throws ArithmeticException if the divisor is zero, the quotient has a fractional part, or the quotient overflows a {@code long}.
+     * @throws NullPointerException if {@code divisor} is null.
+     * @see #dividedBy(BitSize, RoundingMode)
+     * @see #toBytesExact()
+     */
+    public long dividedByExact(final BitSize divisor) {
+        return dividedBy(divisor, RoundingMode.UNNECESSARY);
+    }
+
+    /**
      * Tests whether another object is a bit size with the same bit count.
      *
      * @param obj The object to compare with, may be null.
@@ -203,6 +273,32 @@ public final class BitSize implements Comparable<BitSize>, Serializable {
      */
     public boolean isZero() {
         return bits == 0;
+    }
+
+    /**
+     * Subtracts the given size from this size. The result can be negative.
+     *
+     * @param other The bit size to subtract, not null.
+     * @return The difference, not null.
+     * @throws ArithmeticException if the difference in bits overflows a {@code long}.
+     * @throws NullPointerException if {@code other} is null.
+     * @see #plus(BitSize)
+     */
+    public BitSize minus(final BitSize other) {
+        return ofBits(Math.subtractExact(bits, Objects.requireNonNull(other, "other").bits));
+    }
+
+    /**
+     * Adds the given size to this size.
+     *
+     * @param other The bit size to add, not null.
+     * @return The sum, not null.
+     * @throws ArithmeticException if the sum in bits overflows a {@code long}.
+     * @throws NullPointerException if {@code other} is null.
+     * @see #minus(BitSize)
+     */
+    public BitSize plus(final BitSize other) {
+        return ofBits(Math.addExact(bits, Objects.requireNonNull(other, "other").bits));
     }
 
     /**

@@ -109,6 +109,45 @@ of a signed `long`. For example, 1 EiB fits in a `ByteSize` but exceeds the maxi
 
 `ByteSize.parse` accepts byte units only and rejects the text `28bit` returned by `row.toString()`.
 
+## Arithmetic
+
+Arithmetic requires two `ByteSize` values or two `BitSize` values. `plus` and `minus` return a size of the same type.
+`dividedBy` and `dividedByExact` return a unitless `long` count.
+
+For example, use `toExact(ByteUnit.KIBIBYTES)` to express a memory budget in KiB.
+Use `dividedByExact(buffer)` to count 64 KiB buffers when the budget must divide evenly.
+
+```java
+import java.math.RoundingMode;
+import org.apache.commons.units.BitSize;
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
+
+ByteSize budget = ByteUnit.MEBIBYTES.of(1536);
+ByteSize buffer = ByteUnit.KIBIBYTES.of(64);
+budget.toExact(ByteUnit.KIBIBYTES);  // 1572864
+budget.dividedByExact(buffer);       // 24576
+
+ByteSize header = ByteSize.ofBytes(32);
+ByteSize payload = ByteUnit.KIBIBYTES.of(1);
+ByteSize total = header.plus(payload);
+total.toBytes();                      // 1056
+total.minus(header).equals(payload);  // true
+
+BitSize word = BitSize.ofBits(32);
+BitSize sample = BitSize.ofBits(12);
+word.dividedBy(sample, RoundingMode.FLOOR);    // 2
+word.dividedBy(sample, RoundingMode.CEILING);  // 3
+```
+
+Two complete 12-bit samples fit in 32 bits. Storing 32 bits in 12-bit groups takes three groups.
+`word.dividedByExact(sample)` throws `ArithmeticException` because 8 bits remain.
+It is equivalent to `word.dividedBy(sample, RoundingMode.UNNECESSARY)`.
+
+Both operands may be negative. For example, dividing 5 bytes by -2 bytes gives -2 with `DOWN` and -3 with `FLOOR`.
+All four methods throw `ArithmeticException` on overflow, including division of `Long.MIN_VALUE` by -1.
+Both division methods throw `ArithmeticException` for a zero divisor.
+
 ## Further reading
 
 See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API

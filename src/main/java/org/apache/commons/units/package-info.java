@@ -16,7 +16,7 @@
  */
 
 /**
- * Provides types for representing, comparing, and converting data sizes in bytes or bits.
+ * Provides immutable data sizes in bytes and bits with support for comparisons, conversions, and arithmetic.
  *
  * <p>
  * Use {@link org.apache.commons.units.ByteSize} for whole bytes and {@link org.apache.commons.units.BitSize} when individual bits matter.
@@ -86,6 +86,31 @@
  * with {@link java.math.RoundingMode#CEILING} for storage or {@link java.math.RoundingMode#FLOOR} for complete bytes.
  * For example, 28 bits require four bytes of storage but contain only three complete bytes.
  * {@link org.apache.commons.units.BitSize#toByteSizeExact()} throws {@code ArithmeticException} in this case.
+ * </p>
+ *
+ * <h2>Arithmetic</h2>
+ *
+ * <p>
+ * Add or subtract sizes of the same type with {@code plus} and {@code minus}. The result has the same type as the operands.
+ * Dividing two sizes of the same type gives a unitless {@code long} count.
+ * Use {@link org.apache.commons.units.ByteSize#dividedByExact(ByteSize)} when a memory budget must divide evenly into buffers.
+ * To count how many complete buffers fit when some space may remain, use
+ * {@link org.apache.commons.units.ByteSize#dividedBy(ByteSize, java.math.RoundingMode) ByteSize.dividedBy(ByteSize, RoundingMode)}
+ * with {@link java.math.RoundingMode#FLOOR} for a nonnegative budget and a positive buffer size.
+ * </p>
+ *
+ * <pre>{@code
+ * ByteSize budget = ByteUnit.MEBIBYTES.of(1536);
+ * ByteSize buffer = ByteUnit.KIBIBYTES.of(64);
+ * budget.dividedByExact(buffer);  // 24576
+ * ByteSize remaining = budget.minus(ByteSize.ofBytes(1));
+ * remaining.dividedBy(buffer, RoundingMode.FLOOR);  // 24575
+ * remaining.dividedByExact(buffer);                 // throws ArithmeticException
+ * }</pre>
+ *
+ * <p>
+ * All four operations throw {@link java.lang.ArithmeticException} on overflow. Both division methods also throw this exception
+ * for a zero divisor.
  * </p>
  *
  * @since 1.0.0
