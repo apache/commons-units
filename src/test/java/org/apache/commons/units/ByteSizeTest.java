@@ -71,7 +71,7 @@ class ByteSizeTest {
         final long quotient = result[0].longValueExact();
         final boolean exact = result[1].signum() == 0;
         final String message = size + " to " + unit;
-        assertEquals(quotient, size.to(unit), message);
+        assertEquals(quotient, size.to(unit, RoundingMode.DOWN), message);
         assertEquals(exact, size.isMultipleOf(unit), message);
         if (exact) {
             assertEquals(quotient, size.toExact(unit), message);
@@ -119,7 +119,7 @@ class ByteSizeTest {
             final ByteSize size = ByteSize.of(amount, unit);
             assertEquals(expected.longValueExact(), size.toBytes(), message);
             assertEquals(size, unit.of(amount), message);
-            assertEquals(amount, size.to(unit), message);
+            assertEquals(amount, size.to(unit, RoundingMode.UNNECESSARY), message);
             assertEquals(amount, size.toExact(unit), message);
         }
     }
@@ -198,8 +198,8 @@ class ByteSizeTest {
         assertEquals(1000, ByteSize.of(1, ByteUnit.KILOBYTES).toBytes());
         assertEquals(1024, ByteSize.of(1, ByteUnit.KIBIBYTES).toBytes());
         assertNotEquals(ByteSize.of(1, ByteUnit.KILOBYTES), ByteSize.of(1, ByteUnit.KIBIBYTES));
-        assertEquals(0, ByteSize.of(1, ByteUnit.KILOBYTES).to(ByteUnit.KIBIBYTES));
-        assertEquals(1, ByteSize.of(1, ByteUnit.KIBIBYTES).to(ByteUnit.KILOBYTES));
+        assertEquals(0, ByteSize.of(1, ByteUnit.KILOBYTES).to(ByteUnit.KIBIBYTES, RoundingMode.FLOOR));
+        assertEquals(1, ByteSize.of(1, ByteUnit.KIBIBYTES).to(ByteUnit.KILOBYTES, RoundingMode.FLOOR));
     }
 
     @Test
@@ -236,7 +236,7 @@ class ByteSizeTest {
         for (final long amount : new long[] {-7, -1, 0, 1, 7}) {
             final ByteSize size = ByteSize.of(amount, unit);
             assertEquals(factor.multiply(BigInteger.valueOf(amount)).longValueExact(), size.toBytes());
-            assertEquals(amount, size.to(unit));
+            assertEquals(amount, size.toExact(unit));
         }
     }
 
@@ -597,19 +597,21 @@ class ByteSizeTest {
 
     @ParameterizedTest
     @CsvSource({
-        "1 kB, KIBIBYTES, 0",
-        "-1 B, KIBIBYTES, 0",
-        "1536 B, KIBIBYTES, 1",
-        "-1536 B, KIBIBYTES, -1",
-        "4 KiB, KILOBYTES, 4",
-        "-4 KiB, KILOBYTES, -4"
+        "1 kB, KIBIBYTES, 0, 0",
+        "-1 B, KIBIBYTES, 0, -1",
+        "1536 B, KIBIBYTES, 1, 1",
+        "-1536 B, KIBIBYTES, -1, -2",
+        "-1500 B, KILOBYTES, -1, -2",
+        "4 KiB, KILOBYTES, 4, 4",
+        "-4 KiB, KILOBYTES, -4, -5"
     })
-    void testToExactFractionalUnits(final String input, final ByteUnit unit, final long truncated) {
+    void testToFractionalUnits(final String input, final ByteUnit unit, final long truncated, final long floor) {
         final ByteSize size = ByteSize.parse(input);
         assertFalse(size.isMultipleOf(unit));
         assertThrows(ArithmeticException.class, () -> size.toExact(unit));
         assertThrows(ArithmeticException.class, () -> size.toIntExact(unit));
-        assertEquals(truncated, size.to(unit));
+        assertEquals(truncated, size.to(unit, RoundingMode.DOWN));
+        assertEquals(floor, size.to(unit, RoundingMode.FLOOR));
     }
 
     @ParameterizedTest
@@ -665,7 +667,6 @@ class ByteSizeTest {
     void testToNullUnit(final long bytes) {
         final ByteSize size = ByteSize.ofBytes(bytes);
         assertThrows(NullPointerException.class, () -> size.isMultipleOf(null));
-        assertThrows(NullPointerException.class, () -> size.to(null));
         assertThrows(NullPointerException.class, () -> size.to(null, RoundingMode.DOWN));
         assertThrows(NullPointerException.class, () -> size.toBigDecimal(null));
         assertThrows(NullPointerException.class, () -> size.toExact(null));
@@ -731,7 +732,7 @@ class ByteSizeTest {
         assertTrue(ByteSize.ZERO.isMultipleOf(unit));
         assertEquals(0, ByteSize.ZERO.toBytes());
         assertEquals(0, ByteSize.ZERO.toBytesIntExact());
-        assertEquals(0, ByteSize.ZERO.to(unit));
+        assertEquals(0, ByteSize.ZERO.to(unit, RoundingMode.DOWN));
         assertEquals(0, ByteSize.ZERO.toExact(unit));
         assertEquals(0, ByteSize.ZERO.toIntExact(unit));
         assertSame(ByteSize.ZERO, ByteSize.of(0, unit));

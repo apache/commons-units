@@ -49,7 +49,7 @@ If the receiving API requires a positive count in another unit, check the conver
 For example, one byte rounds down to zero kibibytes.
 
 Use `compareTo` to check the upper bound in bytes. For example, a size of 1,025 bytes exceeds a 1 KiB limit even though
-`to(ByteUnit.KIBIBYTES)` returns 1. When passing a limit to an API that accepts only whole units,
+`to(ByteUnit.KIBIBYTES, RoundingMode.FLOOR)` returns 1. When passing a limit to an API that accepts only whole units,
 use `toExact(unit)` or `toIntExact(unit)` to reject a partial unit. Rounding up could allow more bytes than requested.
 
 ## Security Vulnerabilities

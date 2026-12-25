@@ -19,21 +19,22 @@
  * Provides types for representing, comparing, and converting data sizes in bytes or bits.
  *
  * <p>
- * Use {@link ByteSize} for whole bytes and {@link BitSize} when individual bits matter. Both types are immutable and
- * store signed {@code long} counts. A negative count can represent a decrease in size.
+ * Use {@link org.apache.commons.units.ByteSize} for whole bytes and {@link org.apache.commons.units.BitSize} when individual bits matter.
+ * Both types are immutable and store signed {@code long} counts. A negative count can represent a decrease in size.
  * </p>
  *
  * <h2>Whole bytes</h2>
  *
  * <p>
- * {@link ByteUnit} distinguishes decimal units from binary units. For example, one kilobyte ({@code kB}) is 1,000 bytes
+ * {@link org.apache.commons.units.ByteUnit} distinguishes decimal units from binary units. For example, one kilobyte ({@code kB}) is 1,000 bytes
  * and one kibibyte ({@code KiB}) is 1,024 bytes.
  * </p>
  *
  * <p>
- * Create a size with {@link ByteUnit#of(long)} when the unit is known or {@link ByteSize#parse(CharSequence)} when reading text.
- * Compare sizes directly when checking a limit. For example, a 4 KiB block exceeds a 4 kB limit by 96 bytes, even though both sizes convert to
- * 4 whole kilobytes.
+ * Create a size with {@link org.apache.commons.units.ByteUnit#of(long) ByteUnit.of(long)} when the unit is known
+ * or {@link org.apache.commons.units.ByteSize#parse(CharSequence)} when reading text.
+ * Compare sizes directly when checking a limit. For example, a 4 KiB block exceeds a 4 kB limit by 96 bytes, even though both sizes
+ * round down to 4 whole kilobytes.
  * </p>
  *
  * <pre>{@code
@@ -41,20 +42,21 @@
  * ByteSize block = ByteUnit.KIBIBYTES.of(4);
  * boolean exceedsLimit = block.compareTo(limit) > 0;       // true
  * int bytes = block.toBytesIntExact();                     // 4096
- * long kilobytes = block.to(ByteUnit.KILOBYTES);           // 4
+ * block.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);        // 4
  * boolean whole = block.isMultipleOf(ByteUnit.KILOBYTES);  // false
  * }</pre>
  *
  * <p>
- * Use {@link ByteSize#toBytes()} for an exact byte count or {@link ByteSize#to(ByteUnit)} to count whole units, truncating toward zero.
- * Use {@link ByteSize#toExact(ByteUnit)} when the result must be a whole number of units without losing any bytes.
- * In the example above, {@link ByteSize#isMultipleOf(ByteUnit)} returns {@code false} and {@code block.toExact(ByteUnit.KILOBYTES)}
- * throws {@link ArithmeticException} because 96 bytes would be discarded.
+ * Use {@link org.apache.commons.units.ByteSize#toBytes()} for an exact byte count.
+ * Use {@link org.apache.commons.units.ByteSize#toExact(ByteUnit)} when the result must be a whole number of units without losing any bytes.
+ * In the example above, {@link org.apache.commons.units.ByteSize#isMultipleOf(ByteUnit)} returns {@code false} and
+ * {@code block.toExact(ByteUnit.KILOBYTES)} throws {@link java.lang.ArithmeticException} because 96 bytes would be discarded.
  * </p>
  *
  * <p>
- * Use {@link ByteSize#toBigDecimal(ByteUnit)} to keep the fractional part. To round to a whole number of units,
- * pass a {@link java.math.RoundingMode} to {@link ByteSize#to(ByteUnit, java.math.RoundingMode) ByteSize.to(ByteUnit, RoundingMode)}.
+ * Use {@link org.apache.commons.units.ByteSize#toBigDecimal(ByteUnit)} to keep the fractional part.
+ * To round to a whole number of units, pass a {@link java.math.RoundingMode} to
+ * {@link org.apache.commons.units.ByteSize#to(ByteUnit, java.math.RoundingMode) ByteSize.to(ByteUnit, RoundingMode)}.
  * For example, 4 KiB is exactly 4.096 kB. Storing that block in 1 kB chunks requires five chunks.
  * </p>
  *
@@ -65,22 +67,25 @@
  * }</pre>
  *
  * <p>
- * For APIs that take an {@code int}, use {@link ByteSize#toBytesIntExact()} for bytes or {@link ByteSize#toIntExact(ByteUnit)} for another unit.
- * If rounding is acceptable, {@link ByteSize#toInt(ByteUnit, java.math.RoundingMode) ByteSize.toInt(ByteUnit, RoundingMode)}
+ * For APIs that take an {@code int}, use {@link org.apache.commons.units.ByteSize#toBytesIntExact()} for bytes or
+ * {@link org.apache.commons.units.ByteSize#toIntExact(ByteUnit)} for another unit.
+ * If rounding is acceptable, {@link org.apache.commons.units.ByteSize#toInt(ByteUnit, java.math.RoundingMode) ByteSize.toInt(ByteUnit, RoundingMode)}
  * checks the range after rounding. A positive size can round to zero, so check the rounded count if the API requires a positive value.
  * </p>
  *
  * <h2>Bits and partial bytes</h2>
  *
  * <p>
- * Use {@link BitSize#ofBits(long)} for a known bit count. To convert a {@code ByteSize} to bits, use {@link BitSize#from(ByteSize)},
- * which throws {@link ArithmeticException} if the bit count exceeds the range of a {@code long}.
+ * Use {@link org.apache.commons.units.BitSize#ofBits(long)} for a known bit count. To convert a {@code ByteSize} to bits,
+ * use {@link org.apache.commons.units.BitSize#from(ByteSize)}, which throws {@link java.lang.ArithmeticException}
+ * if the bit count exceeds the range of a {@code long}.
  * </p>
  *
  * <p>
- * For a nonnegative bit count, call {@link BitSize#toBytes(java.math.RoundingMode)} with {@link java.math.RoundingMode#CEILING}
- * for storage or {@link java.math.RoundingMode#FLOOR} for complete bytes. For example, 28 bits require four bytes of storage
- * but contain only three complete bytes. {@link BitSize#toByteSizeExact()} throws {@code ArithmeticException} in this case.
+ * For a nonnegative bit count, call {@link org.apache.commons.units.BitSize#toBytes(java.math.RoundingMode) BitSize.toBytes(RoundingMode)}
+ * with {@link java.math.RoundingMode#CEILING} for storage or {@link java.math.RoundingMode#FLOOR} for complete bytes.
+ * For example, 28 bits require four bytes of storage but contain only three complete bytes.
+ * {@link org.apache.commons.units.BitSize#toByteSizeExact()} throws {@code ArithmeticException} in this case.
  * </p>
  *
  * @since 1.0.0

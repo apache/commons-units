@@ -65,7 +65,7 @@ import java.util.regex.Pattern;
  * <p>
  * For two {@code ByteSize} values, equality, hashing, and natural ordering depend only on the signed byte count.
  * For example, 1,024 bytes and 1 KiB are equal and have the same hash code.
- * Use {@link #compareTo(ByteSize)} to check a limit at byte precision. Converting both sizes to whole kibibytes first can hide a difference of one byte.
+ * Use {@link #compareTo(ByteSize)} to check a limit at byte precision. Rounding both sizes down to whole kibibytes can hide a difference of one byte.
  * </p>
  *
  * <pre>{@code
@@ -73,7 +73,7 @@ import java.util.regex.Pattern;
  * ByteSize actual = ByteSize.ofBytes(1025);
  * limit.equals(ByteSize.ofBytes(1024));                // true
  * boolean exceedsLimit = actual.compareTo(limit) > 0;  // true
- * actual.to(ByteUnit.KIBIBYTES);                       // 1
+ * actual.to(ByteUnit.KIBIBYTES, RoundingMode.FLOOR);   // 1
  * }</pre>
  *
  * <p>
@@ -85,9 +85,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  * <li>Use {@link #toBytes()} for a {@code long} byte count or {@link #toBytesIntExact()} for an {@code int} byte count, such as a buffer length.</li>
- * <li>Use {@link #to(ByteUnit)} when only complete units matter, such as the number of full kibibytes transferred so far.</li>
- * <li>Use {@link #to(ByteUnit, RoundingMode)} or {@link #toInt(ByteUnit, RoundingMode)} with a {@link RoundingMode java.math.RoundingMode}
- * to choose how to round a partial unit.</li>
+ * <li>Use {@link #to(ByteUnit, RoundingMode)} or {@link #toInt(ByteUnit, RoundingMode)} to round a partial unit.
+ * Both methods require an explicit {@link RoundingMode java.math.RoundingMode}.</li>
  * <li>Use {@link #toExact(ByteUnit)} for a {@code long} or {@link #toIntExact(ByteUnit)} for an {@code int} when the result must preserve every byte,
  * as with a memory limit expressed in whole kibibytes. Use {@link #isMultipleOf(ByteUnit)} to check divisibility before converting.</li>
  * <li>Use {@link #toBigDecimal(ByteUnit)} to preserve the fractional part of a unit.</li>
@@ -101,7 +100,7 @@ import java.util.regex.Pattern;
  * <pre>{@code
  * ByteSize buffer = ByteSize.ofBytes(1536);
  * buffer.toBytesIntExact();                                // 1536
- * buffer.to(ByteUnit.KIBIBYTES);                           // 1
+ * buffer.to(ByteUnit.KIBIBYTES, RoundingMode.FLOOR);       // 1
  * buffer.toInt(ByteUnit.KIBIBYTES, RoundingMode.CEILING);  // 2
  * buffer.toBigDecimal(ByteUnit.KIBIBYTES).toPlainString(); // "1.5"
  * buffer.isMultipleOf(ByteUnit.KIBIBYTES);                 // false
@@ -109,15 +108,16 @@ import java.util.regex.Pattern;
  * }</pre>
  *
  * <p>
- * {@link #to(ByteUnit)} truncates toward zero. Positive and negative sizes smaller in magnitude than one target unit convert to zero.
+ * {@link RoundingMode#DOWN} truncates toward zero. {@link RoundingMode#FLOOR} rounds toward negative infinity.
+ * With {@code DOWN}, a size smaller in magnitude than one target unit converts to zero regardless of its sign.
  * Use {@link #isNegative()}, {@link #isZero()}, or {@link #isPositive()} on the original size to check the sign at byte precision.
  * </p>
  *
  * <pre>{@code
  * ByteSize change = ByteSize.ofBytes(-1500);
- * change.to(ByteUnit.KILOBYTES);                      // -1
+ * change.to(ByteUnit.KILOBYTES, RoundingMode.DOWN);   // -1
  * change.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);  // -2
- * change.to(ByteUnit.MEBIBYTES);                      // 0
+ * change.to(ByteUnit.MEBIBYTES, RoundingMode.DOWN);   // 0
  * change.isNegative();                                // true
  * change.isZero();                                    // false
  * change.toBytes();                                   // -1500
@@ -394,7 +394,7 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      *
      * <p>
      * Use this method to check that a buffer size is at least one byte. For example, a size of one byte is positive even though
-     * {@code to(ByteUnit.KIBIBYTES)} returns zero.
+     * {@code to(ByteUnit.KIBIBYTES, RoundingMode.FLOOR)} returns zero.
      * </p>
      *
      * @return Whether the byte count is greater than zero.
@@ -415,24 +415,6 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     }
 
     /**
-     * Converts this size to whole units by truncating toward zero.
-     *
-     * <p>
-     * Use this method when you can discard any remaining bytes. For example, a size of 1,500 bytes converts to 1 kilobyte,
-     * and a size of -1,500 bytes converts to -1 kilobyte. This is equivalent to {@code to(unit, RoundingMode.DOWN)}.
-     * Use {@link #toExact(ByteUnit)} to reject a fractional result or {@link #toBigDecimal(ByteUnit)} to preserve it.
-     * </p>
-     *
-     * @param unit The target unit, not null.
-     * @return The number of whole units.
-     * @throws NullPointerException if {@code unit} is null.
-     * @see #to(ByteUnit, RoundingMode)
-     */
-    public long to(final ByteUnit unit) {
-        return bytes / Objects.requireNonNull(unit, "unit").getBytes();
-    }
-
-    /**
      * Converts this size to whole units using the given rounding mode.
      *
      * <p>
@@ -448,9 +430,9 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * }</pre>
      *
      * <p>
-     * {@link RoundingMode#DOWN} truncates toward zero, as in {@link #to(ByteUnit)}. For example, converting -1,500 bytes
-     * to kilobytes yields -1 with {@code DOWN} and -2 with {@code FLOOR}. Use {@link RoundingMode#UNNECESSARY}
-     * to reject a partial unit, as in {@link #toExact(ByteUnit)}.
+     * {@link RoundingMode#DOWN} truncates toward zero. For example, converting -1,500 bytes to kilobytes yields -1 with {@code DOWN}
+     * and -2 with {@code FLOOR}. Use {@link RoundingMode#UNNECESSARY} or {@link #toExact(ByteUnit)} to reject a partial unit.
+     * Use {@link #toBigDecimal(ByteUnit)} to preserve the fractional part.
      * </p>
      *
      * @param unit The target unit, not null.
@@ -458,7 +440,6 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * @return The rounded number of units.
      * @throws ArithmeticException if rounding is necessary and the mode is {@link RoundingMode#UNNECESSARY}.
      * @throws NullPointerException if {@code unit} or {@code roundingMode} is null.
-     * @see #to(ByteUnit)
      * @see #toBigDecimal(ByteUnit)
      * @see #toExact(ByteUnit)
      * @see #toInt(ByteUnit, RoundingMode)
@@ -552,7 +533,7 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * Use this method when the conversion must preserve the original byte count. The byte count must be a multiple of the target unit's size in bytes.
      * Zero converts exactly to every unit. The same divisibility rule applies to positive and negative sizes.
      * Calling this method is equivalent to calling {@code to(unit, RoundingMode.UNNECESSARY)}.
-     * Use {@link #to(ByteUnit)} when truncation toward zero is acceptable or {@link #toBigDecimal(ByteUnit)} to keep the fractional part.
+     * Use {@link #to(ByteUnit, RoundingMode)} to round a partial unit or {@link #toBigDecimal(ByteUnit)} to keep the fractional part.
      * </p>
      *
      * <p>
@@ -622,8 +603,7 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      *
      * <p>
      * Use this method for an API that takes an {@code int} in a specific unit, such as a memory limit in kibibytes.
-     * It is equivalent to {@code toInt(unit, RoundingMode.UNNECESSARY)}. Calling {@link Math#toIntExact(long)} on the result of
-     * {@link #to(ByteUnit)} cannot detect bytes already discarded by truncation.
+     * It is equivalent to {@code toInt(unit, RoundingMode.UNNECESSARY)}.
      * </p>
      *
      * <p>
