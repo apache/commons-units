@@ -27,25 +27,30 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.EnumSource.Mode;
 
 /**
- * Tests {@link DataUnit}.
+ * Tests the symbol and byte count of each {@link ByteUnit}.
+ *
+ * <p>
+ * Checks the smallest and largest amounts that fit in a signed {@code long} byte count and verifies that
+ * {@link ByteUnit#of(long)} rejects amounts beyond those limits.
+ * </p>
  */
-class DataUnitTest {
+class ByteUnitTest {
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testOf(final DataUnit unit) {
-        assertSame(DataSize.ZERO, unit.of(0));
+    @EnumSource(ByteUnit.class)
+    void testOf(final ByteUnit unit) {
+        assertSame(ByteSize.ZERO, unit.of(0));
         final long factor = unit.getBytes();
         for (final long amount : new long[] {Long.MIN_VALUE / factor, -1, 1, Long.MAX_VALUE / factor}) {
-            final DataSize size = unit.of(amount);
+            final ByteSize size = unit.of(amount);
             assertEquals(Math.multiplyExact(amount, factor), size.toBytes());
             assertEquals(amount, size.toExact(unit));
         }
     }
 
     @ParameterizedTest
-    @EnumSource(value = DataUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
-    void testOfOverflow(final DataUnit unit) {
+    @EnumSource(value = ByteUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
+    void testOfOverflow(final ByteUnit unit) {
         final long minimum = Long.MIN_VALUE / unit.getBytes();
         final long maximum = Long.MAX_VALUE / unit.getBytes();
         assertThrows(ArithmeticException.class, () -> unit.of(minimum - 1));
@@ -70,7 +75,7 @@ class DataUnitTest {
         "PEBIBYTES, 1125899906842624, PiB",
         "EXBIBYTES, 1152921504606846976, EiB"
     })
-    void testUnits(final DataUnit unit, final long bytes, final String symbol) {
+    void testUnits(final ByteUnit unit, final long bytes, final String symbol) {
         assertEquals(bytes, unit.getBytes());
         assertEquals(symbol, unit.getSymbol());
     }

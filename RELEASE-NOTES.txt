@@ -26,7 +26,8 @@ This is the first release. Java 8 or later is required.
 Changes in this version include:
 
 New features:
-*             Add DataSize and DataUnit to represent, parse, compare, and convert data sizes in decimal and binary units. Thanks to Gary Gregory.
+*             Add BitSize to represent signed bit counts and convert them to whole bytes exactly or with a specified rounding mode.
+*             Add ByteSize and ByteUnit to represent, parse, compare, and convert byte counts in decimal and binary units. Thanks to Gary Gregory.
 
 
 

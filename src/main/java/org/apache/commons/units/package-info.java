@@ -16,38 +16,57 @@
  */
 
 /**
- * Provides types for representing, parsing, comparing, and converting data sizes.
+ * Provides types for representing, comparing, and converting data sizes in bytes or bits.
  *
  * <p>
- * {@link DataSize} stores an immutable, signed {@code long} byte count. Use it for file sizes, memory limits, or changes in storage usage.
- * {@link DataUnit} distinguishes decimal units from binary units. For example, one kilobyte ({@code kB}) is 1,000 bytes and one kibibyte ({@code KiB})
- * is 1,024 bytes.
+ * Use {@link ByteSize} for whole bytes and {@link BitSize} when individual bits matter. Both types are immutable and
+ * store signed {@code long} counts. A negative count can represent a decrease in size.
+ * </p>
+ *
+ * <h2>Whole bytes</h2>
+ *
+ * <p>
+ * {@link ByteUnit} distinguishes decimal units from binary units. For example, one kilobyte ({@code kB}) is 1,000 bytes
+ * and one kibibyte ({@code KiB}) is 1,024 bytes.
  * </p>
  *
  * <p>
- * Create a size with {@link DataUnit#of(long)} when the unit is known or {@link DataSize#parse(CharSequence)} when reading text.
+ * Create a size with {@link ByteUnit#of(long)} when the unit is known or {@link ByteSize#parse(CharSequence)} when reading text.
  * Compare sizes directly when checking a limit. For example, a 4 KiB block exceeds a 4 kB limit by 96 bytes, even though both sizes convert to
  * 4 whole kilobytes.
  * </p>
  *
  * <pre>{@code
- * DataSize limit = DataSize.parse("4 kB");
- * DataSize block = DataUnit.KIBIBYTES.of(4);
+ * ByteSize limit = ByteSize.parse("4 kB");
+ * ByteSize block = ByteUnit.KIBIBYTES.of(4);
  * boolean exceedsLimit = block.compareTo(limit) > 0;       // true
  * int bytes = block.toBytesIntExact();                     // 4096
- * long kilobytes = block.to(DataUnit.KILOBYTES);           // 4
- * boolean whole = block.isMultipleOf(DataUnit.KILOBYTES);  // false
+ * long kilobytes = block.to(ByteUnit.KILOBYTES);           // 4
+ * boolean whole = block.isMultipleOf(ByteUnit.KILOBYTES);  // false
  * }</pre>
  *
  * <p>
- * Use {@link DataSize#toBytes()} for an exact byte count or {@link DataSize#to(DataUnit)} to count whole units, truncating toward zero.
- * Use {@link DataSize#toExact(DataUnit)} when every byte must be accounted for. In the example above, {@link DataSize#isMultipleOf(DataUnit)}
- * returns {@code false} and {@code block.toExact(DataUnit.KILOBYTES)} throws {@link ArithmeticException} because 96 bytes would be discarded.
+ * Use {@link ByteSize#toBytes()} for an exact byte count or {@link ByteSize#to(ByteUnit)} to count whole units, truncating toward zero.
+ * Use {@link ByteSize#toExact(ByteUnit)} when every byte must be accounted for. In the example above, {@link ByteSize#isMultipleOf(ByteUnit)}
+ * returns {@code false} and {@code block.toExact(ByteUnit.KILOBYTES)} throws {@link ArithmeticException} because 96 bytes would be discarded.
  * </p>
  *
  * <p>
- * For APIs that take an {@code int}, use {@link DataSize#toBytesIntExact()} for bytes or {@link DataSize#toIntExact(DataUnit)} for another unit.
- * Both methods check that the result fits in an {@code int}. Use {@link DataSize#isPositive()} when the API also requires a size greater than zero.
+ * For APIs that take an {@code int}, use {@link ByteSize#toBytesIntExact()} for bytes or {@link ByteSize#toIntExact(ByteUnit)} for another unit.
+ * Both methods check that the result fits in an {@code int}. Use {@link ByteSize#isPositive()} when the API also requires a size greater than zero.
+ * </p>
+ *
+ * <h2>Bits and partial bytes</h2>
+ *
+ * <p>
+ * Use {@link BitSize#ofBits(long)} for a known bit count. To convert a {@code ByteSize} to bits, use {@link BitSize#from(ByteSize)},
+ * which throws {@link ArithmeticException} if the bit count exceeds the range of a {@code long}.
+ * </p>
+ *
+ * <p>
+ * For a nonnegative bit count, call {@link BitSize#toBytes(java.math.RoundingMode)} with {@link java.math.RoundingMode#CEILING}
+ * for storage or {@link java.math.RoundingMode#FLOOR} for complete bytes. For example, 28 bits require four bytes of storage
+ * but contain only three complete bytes. {@link BitSize#toByteSizeExact()} throws {@code ArithmeticException} in this case.
  * </p>
  *
  * @since 1.0.0

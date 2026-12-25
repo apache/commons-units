@@ -49,9 +49,13 @@ import org.junitpioneer.jupiter.DefaultLocale;
 import org.junitpioneer.jupiter.WritesDefaultLocale;
 
 /**
- * Tests {@link DataSize}.
+ * Tests {@link ByteSize} parsing, formatting, comparisons, and conversions.
+ *
+ * <p>
+ * Uses {@link BigInteger} to check multiplication, division, and remainders independently of the range of a {@code long}.
+ * </p>
  */
-class DataSizeTest {
+class ByteSizeTest {
 
     /**
      * Checks divisibility, truncation and both exact conversions against arbitrary-precision division.
@@ -59,7 +63,7 @@ class DataSizeTest {
      * @param size The size to convert.
      * @param unit The target unit.
      */
-    private static void assertConversionsMatchBigInteger(final DataSize size, final DataUnit unit) {
+    private static void assertConversionsMatchBigInteger(final ByteSize size, final ByteUnit unit) {
         final BigInteger[] result = BigInteger.valueOf(size.toBytes()).divideAndRemainder(BigInteger.valueOf(unit.getBytes()));
         final long quotient = result[0].longValueExact();
         final boolean exact = result[1].signum() == 0;
@@ -84,14 +88,14 @@ class DataSizeTest {
      * @param amount The amount in the specified unit.
      * @param unit The unit of the amount.
      */
-    private static void assertOfMatchesBigInteger(final long amount, final DataUnit unit) {
+    private static void assertOfMatchesBigInteger(final long amount, final ByteUnit unit) {
         final BigInteger expected = BigInteger.valueOf(amount).multiply(BigInteger.valueOf(unit.getBytes()));
         final String message = amount + " " + unit;
         if (expected.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0 || expected.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
-            assertThrows(ArithmeticException.class, () -> DataSize.of(amount, unit), message);
+            assertThrows(ArithmeticException.class, () -> ByteSize.of(amount, unit), message);
             assertThrows(ArithmeticException.class, () -> unit.of(amount), message);
         } else {
-            final DataSize size = DataSize.of(amount, unit);
+            final ByteSize size = ByteSize.of(amount, unit);
             assertEquals(expected.longValueExact(), size.toBytes(), message);
             assertEquals(size, unit.of(amount), message);
             assertEquals(amount, size.to(unit), message);
@@ -114,7 +118,7 @@ class DataSizeTest {
     }
 
     /**
-     * Supplies non-String character sequences containing a data size.
+     * Supplies non-String character sequences containing a byte size.
      *
      * @return The character sequences.
      */
@@ -139,8 +143,8 @@ class DataSizeTest {
     @ValueSource(longs = {Long.MIN_VALUE, Long.MIN_VALUE + 1, -(1L << 53) - 1, -(1L << 53), (1L << 53) - 1, 1L << 53,
         Long.MAX_VALUE - 2, Long.MAX_VALUE - 1})
     void testAdjacentPrecisionBoundaries(final long bytes) {
-        final DataSize lower = DataSize.ofBytes(bytes);
-        final DataSize upper = DataSize.ofBytes(bytes + 1);
+        final ByteSize lower = ByteSize.ofBytes(bytes);
+        final ByteSize upper = ByteSize.ofBytes(bytes + 1);
         assertNotEquals(lower, upper);
         assertNotEquals(upper, lower);
         assertEquals(-1, Integer.signum(lower.compareTo(upper)));
@@ -160,110 +164,110 @@ class DataSizeTest {
         "0, 0, 0"
     })
     void testCompareTo(final long first, final long second, final int expected) {
-        assertEquals(expected, Integer.signum(DataSize.ofBytes(first).compareTo(DataSize.ofBytes(second))));
+        assertEquals(expected, Integer.signum(ByteSize.ofBytes(first).compareTo(ByteSize.ofBytes(second))));
     }
 
     @Test
     void testCompareToNull() {
-        assertThrows(NullPointerException.class, () -> DataSize.ZERO.compareTo(null));
+        assertThrows(NullPointerException.class, () -> ByteSize.ZERO.compareTo(null));
     }
 
     @Test
     void testDecimalAndBinaryUnits() {
-        assertEquals(1000, DataSize.of(1, DataUnit.KILOBYTES).toBytes());
-        assertEquals(1024, DataSize.of(1, DataUnit.KIBIBYTES).toBytes());
-        assertNotEquals(DataSize.of(1, DataUnit.KILOBYTES), DataSize.of(1, DataUnit.KIBIBYTES));
-        assertEquals(0, DataSize.of(1, DataUnit.KILOBYTES).to(DataUnit.KIBIBYTES));
-        assertEquals(1, DataSize.of(1, DataUnit.KIBIBYTES).to(DataUnit.KILOBYTES));
+        assertEquals(1000, ByteSize.of(1, ByteUnit.KILOBYTES).toBytes());
+        assertEquals(1024, ByteSize.of(1, ByteUnit.KIBIBYTES).toBytes());
+        assertNotEquals(ByteSize.of(1, ByteUnit.KILOBYTES), ByteSize.of(1, ByteUnit.KIBIBYTES));
+        assertEquals(0, ByteSize.of(1, ByteUnit.KILOBYTES).to(ByteUnit.KIBIBYTES));
+        assertEquals(1, ByteSize.of(1, ByteUnit.KIBIBYTES).to(ByteUnit.KILOBYTES));
     }
 
     @Test
     void testEqualsAndHashCode() {
-        final DataSize size = DataSize.of(1, DataUnit.KIBIBYTES);
-        final DataSize equal = DataSize.ofBytes(1024);
+        final ByteSize size = ByteSize.of(1, ByteUnit.KIBIBYTES);
+        final ByteSize equal = ByteSize.ofBytes(1024);
         assertEquals(size, size);
         assertEquals(size, equal);
         assertEquals(equal, size);
         assertEquals(size.hashCode(), equal.hashCode());
         assertEquals(0, size.compareTo(equal));
-        assertEquals(DataSize.of(128, DataUnit.KIBIBYTES), DataSize.ofBytes(131072));
-        assertNotEquals(size, DataSize.of(1, DataUnit.KILOBYTES));
-        assertNotEquals(size, DataSize.ofBytes(-1024));
-        assertNotEquals(size, DataSize.ofBytes((1L << 32) + 1024));
+        assertEquals(ByteSize.of(128, ByteUnit.KIBIBYTES), ByteSize.ofBytes(131072));
+        assertNotEquals(size, ByteSize.of(1, ByteUnit.KILOBYTES));
+        assertNotEquals(size, ByteSize.ofBytes(-1024));
+        assertNotEquals(size, ByteSize.ofBytes((1L << 32) + 1024));
         assertNotEquals(size, null);
         assertNotEquals(size, "1024B");
-        assertNotEquals(DataSize.ofBytes(Long.MIN_VALUE), DataSize.ofBytes(Long.MAX_VALUE));
+        assertNotEquals(ByteSize.ofBytes(Long.MIN_VALUE), ByteSize.ofBytes(Long.MAX_VALUE));
     }
 
     @ParameterizedTest
     @MethodSource("boundaryByteCounts")
     void testIsNegativePositiveAndZero(final long bytes) {
-        final DataSize size = DataSize.ofBytes(bytes);
+        final ByteSize size = ByteSize.ofBytes(bytes);
         assertEquals(bytes < 0, size.isNegative());
         assertEquals(bytes > 0, size.isPositive());
         assertEquals(bytes == 0, size.isZero());
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testOf(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testOf(final ByteUnit unit) {
         final BigInteger factor = BigInteger.valueOf(unit.getBytes());
         for (final long amount : new long[] {-7, -1, 0, 1, 7}) {
-            final DataSize size = DataSize.of(amount, unit);
+            final ByteSize size = ByteSize.of(amount, unit);
             assertEquals(factor.multiply(BigInteger.valueOf(amount)).longValueExact(), size.toBytes());
             assertEquals(amount, size.to(unit));
         }
     }
 
     @ParameterizedTest
-    @EnumSource(value = DataUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
-    void testOfBoundaries(final DataUnit unit) {
+    @EnumSource(value = ByteUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
+    void testOfBoundaries(final ByteUnit unit) {
         final BigInteger factor = BigInteger.valueOf(unit.getBytes());
         final long minimum = BigInteger.valueOf(Long.MIN_VALUE).divide(factor).longValueExact();
         final long maximum = BigInteger.valueOf(Long.MAX_VALUE).divide(factor).longValueExact();
-        assertEquals(BigInteger.valueOf(minimum).multiply(factor).longValueExact(), DataSize.of(minimum, unit).toBytes());
-        assertEquals(BigInteger.valueOf(maximum).multiply(factor).longValueExact(), DataSize.of(maximum, unit).toBytes());
-        assertThrows(ArithmeticException.class, () -> DataSize.of(minimum - 1, unit));
-        assertThrows(ArithmeticException.class, () -> DataSize.of(maximum + 1, unit));
-        assertThrows(ArithmeticException.class, () -> DataSize.of(Long.MIN_VALUE, unit));
-        assertThrows(ArithmeticException.class, () -> DataSize.of(Long.MAX_VALUE, unit));
+        assertEquals(BigInteger.valueOf(minimum).multiply(factor).longValueExact(), ByteSize.of(minimum, unit).toBytes());
+        assertEquals(BigInteger.valueOf(maximum).multiply(factor).longValueExact(), ByteSize.of(maximum, unit).toBytes());
+        assertThrows(ArithmeticException.class, () -> ByteSize.of(minimum - 1, unit));
+        assertThrows(ArithmeticException.class, () -> ByteSize.of(maximum + 1, unit));
+        assertThrows(ArithmeticException.class, () -> ByteSize.of(Long.MIN_VALUE, unit));
+        assertThrows(ArithmeticException.class, () -> ByteSize.of(Long.MAX_VALUE, unit));
     }
 
     @ParameterizedTest
     @MethodSource("boundaryByteCounts")
     void testOfBytes(final long bytes) {
-        assertEquals(bytes, DataSize.ofBytes(bytes).toBytes());
-        assertEquals(bytes, DataSize.of(bytes, DataUnit.BYTES).toBytes());
+        assertEquals(bytes, ByteSize.ofBytes(bytes).toBytes());
+        assertEquals(bytes, ByteSize.of(bytes, ByteUnit.BYTES).toBytes());
     }
 
     @ParameterizedTest
     @ValueSource(longs = {Long.MIN_VALUE, -1, 0, 1, Long.MAX_VALUE})
     void testOfNullUnit(final long amount) {
-        assertThrows(NullPointerException.class, () -> DataSize.of(amount, null));
+        assertThrows(NullPointerException.class, () -> ByteSize.of(amount, null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"9223372036854775808", "+9223372036854775808", "-9223372036854775809",
         "0009223372036854775808", "+0009223372036854775808", "-0009223372036854775809"})
     void testParseAmountOverflow(final String amount) {
-        assertThrows(NumberFormatException.class, () -> DataSize.parse(amount));
-        for (final DataUnit unit : DataUnit.values()) {
-            assertThrows(NumberFormatException.class, () -> DataSize.parse(amount + unit.getSymbol()));
-            assertThrows(NumberFormatException.class, () -> DataSize.parse(amount + " " + unit.name()));
+        assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount));
+        for (final ByteUnit unit : ByteUnit.values()) {
+            assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount + unit.getSymbol()));
+            assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount + " " + unit.name()));
         }
     }
 
     @ParameterizedTest
-    @EnumSource(value = DataUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
-    void testParseBoundaries(final DataUnit unit) {
+    @EnumSource(value = ByteUnit.class, names = "BYTES", mode = Mode.EXCLUDE)
+    void testParseBoundaries(final ByteUnit unit) {
         final BigInteger factor = BigInteger.valueOf(unit.getBytes());
         final long minimum = BigInteger.valueOf(Long.MIN_VALUE).divide(factor).longValueExact();
         final long maximum = BigInteger.valueOf(Long.MAX_VALUE).divide(factor).longValueExact();
         for (final String suffix : new String[] {unit.name(), " " + unit.name(), unit.getSymbol(), " " + unit.getSymbol()}) {
-            assertEquals(BigInteger.valueOf(minimum).multiply(factor).longValueExact(), DataSize.parse(minimum + suffix).toBytes(), suffix);
-            assertEquals(BigInteger.valueOf(maximum).multiply(factor).longValueExact(), DataSize.parse(maximum + suffix).toBytes(), suffix);
-            assertThrows(ArithmeticException.class, () -> DataSize.parse(minimum - 1 + suffix), suffix);
-            assertThrows(ArithmeticException.class, () -> DataSize.parse(maximum + 1 + suffix), suffix);
+            assertEquals(BigInteger.valueOf(minimum).multiply(factor).longValueExact(), ByteSize.parse(minimum + suffix).toBytes(), suffix);
+            assertEquals(BigInteger.valueOf(maximum).multiply(factor).longValueExact(), ByteSize.parse(maximum + suffix).toBytes(), suffix);
+            assertThrows(ArithmeticException.class, () -> ByteSize.parse(minimum - 1 + suffix), suffix);
+            assertThrows(ArithmeticException.class, () -> ByteSize.parse(maximum + 1 + suffix), suffix);
         }
     }
 
@@ -271,9 +275,9 @@ class DataSizeTest {
     @MethodSource("boundaryByteCounts")
     void testParseBytes(final long bytes) {
         for (final String suffix : new String[] {"", "B", " B", "BYTES", " BYTES"}) {
-            assertEquals(bytes, DataSize.parse(bytes + suffix).toBytes());
+            assertEquals(bytes, ByteSize.parse(bytes + suffix).toBytes());
             if (bytes >= 0) {
-                assertEquals(bytes, DataSize.parse("+" + bytes + suffix).toBytes());
+                assertEquals(bytes, ByteSize.parse("+" + bytes + suffix).toBytes());
             }
         }
     }
@@ -283,7 +287,7 @@ class DataSizeTest {
     void testParseCharBuffer(final String text, final long expected) {
         final CharBuffer buffer = CharBuffer.wrap("[" + text + "]", 1, text.length() + 1).asReadOnlyBuffer();
         buffer.mark();
-        assertEquals(expected, DataSize.parse(buffer).toBytes());
+        assertEquals(expected, ByteSize.parse(buffer).toBytes());
         assertEquals(1, buffer.position());
         assertEquals(text.length() + 1, buffer.limit());
         assertSame(buffer, buffer.reset());
@@ -294,7 +298,7 @@ class DataSizeTest {
     void testParseCharBufferInvalid(final String text) {
         final CharBuffer buffer = CharBuffer.wrap("[" + text + "]", 1, text.length() + 1).asReadOnlyBuffer();
         buffer.mark();
-        assertThrows(IllegalArgumentException.class, () -> DataSize.parse(buffer));
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse(buffer));
         assertEquals(1, buffer.position());
         assertEquals(text.length() + 1, buffer.limit());
         assertSame(buffer, buffer.reset());
@@ -303,7 +307,7 @@ class DataSizeTest {
     @ParameterizedTest
     @MethodSource("parseCharSequences")
     void testParseCharSequence(final CharSequence text) {
-        assertEquals(2048, DataSize.parse(text).toBytes());
+        assertEquals(2048, ByteSize.parse(text).toBytes());
     }
 
     @ParameterizedTest
@@ -325,17 +329,17 @@ class DataSizeTest {
         "-0002 KIBIBYTES, -2048"
     })
     void testParseExamples(final String text, final long expected) {
-        assertEquals(expected, DataSize.parse(text).toBytes());
+        assertEquals(expected, ByteSize.parse(text).toBytes());
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
+    @EnumSource(ByteUnit.class)
     @DefaultLocale("tr")
-    void testParseIndependentOfLocale(final DataUnit unit) {
-        assertEquals(unit.getBytes(), DataSize.parse("1 " + unit.name()).toBytes());
-        assertEquals(unit.getBytes(), DataSize.parse("1 " + unit.getSymbol()).toBytes());
-        assertThrows(IllegalArgumentException.class, () -> DataSize.parse("1 " + unit.name().toLowerCase(Locale.ROOT)));
-        assertThrows(IllegalArgumentException.class, () -> DataSize.parse("1 " + unit.getSymbol().toLowerCase(Locale.ROOT)));
+    void testParseIndependentOfLocale(final ByteUnit unit) {
+        assertEquals(unit.getBytes(), ByteSize.parse("1 " + unit.name()).toBytes());
+        assertEquals(unit.getBytes(), ByteSize.parse("1 " + unit.getSymbol()).toBytes());
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse("1 " + unit.name().toLowerCase(Locale.ROOT)));
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse("1 " + unit.getSymbol().toLowerCase(Locale.ROOT)));
     }
 
     @ParameterizedTest
@@ -344,7 +348,7 @@ class DataSizeTest {
         "0x10B", "--1B", "++1B", "+-1B", "1B2", "1B!", "1B 2B", "1ZB", "1BYTE", "1bytes", "1kilobytes", "1b", "1KB", "1kb", "1Kib", "1kIB",
         "\u0661B", "\uff11B", "\u22121B", "\uff0b1B", "1K\u0130B", "1\u0085B", "1B\u2028", "1B\r\n", "0XB", "0 bytes", "-0KB", "+0 ZB", "1NOTAUNITX"})
     void testParseInvalid(final String text) {
-        assertThrows(IllegalArgumentException.class, () -> DataSize.parse(text));
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse(text));
     }
 
     @ParameterizedTest
@@ -353,16 +357,16 @@ class DataSizeTest {
         final String magnitude = repeat('0', 32) + BigInteger.valueOf(bytes).abs();
         final String amount = (bytes < 0 ? "-" : "") + magnitude;
         for (final String suffix : new String[] {"", "B", " B", "BYTES", " BYTES"}) {
-            assertEquals(bytes, DataSize.parse(amount + suffix).toBytes());
+            assertEquals(bytes, ByteSize.parse(amount + suffix).toBytes());
             if (bytes >= 0) {
-                assertEquals(bytes, DataSize.parse("+" + amount + suffix).toBytes());
+                assertEquals(bytes, ByteSize.parse("+" + amount + suffix).toBytes());
             }
         }
     }
 
     @Test
     void testParseNull() {
-        assertThrows(NullPointerException.class, () -> DataSize.parse(null));
+        assertThrows(NullPointerException.class, () -> ByteSize.parse(null));
     }
 
     @ParameterizedTest
@@ -373,7 +377,7 @@ class DataSizeTest {
             for (final String sign : new String[] {"", "+", "-"}) {
                 for (final String suffix : new String[] {"", "B", " B", "BYTES", " BYTES", "KiB", " KIBIBYTES"}) {
                     final String text = sign + padding + magnitude + suffix;
-                    assertThrowsExactly(IllegalArgumentException.class, () -> DataSize.parse(text), text);
+                    assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(text), text);
                 }
             }
         }
@@ -386,7 +390,7 @@ class DataSizeTest {
         for (final String amount : new String[] {"0", "1", "+1", "-1"}) {
             for (final String separator : new String[] {"", " "}) {
                 final String text = amount + separator + unit;
-                assertThrowsExactly(IllegalArgumentException.class, () -> DataSize.parse(text), text);
+                assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(text), text);
             }
         }
     }
@@ -394,19 +398,19 @@ class DataSizeTest {
     @ParameterizedTest
     @MethodSource("boundaryByteCounts")
     void testParseToString(final long bytes) {
-        final DataSize size = DataSize.ofBytes(bytes);
-        assertEquals(size, DataSize.parse(size.toString()));
+        final ByteSize size = ByteSize.ofBytes(bytes);
+        assertEquals(size, ByteSize.parse(size.toString()));
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testParseUnits(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testParseUnits(final ByteUnit unit) {
         for (final String suffix : new String[] {unit.name(), " " + unit.name(), unit.getSymbol(), " " + unit.getSymbol()}) {
             for (final long amount : new long[] {-7, -1, 0, 1, 7}) {
                 final long expected = BigInteger.valueOf(amount).multiply(BigInteger.valueOf(unit.getBytes())).longValueExact();
-                assertEquals(expected, DataSize.parse(amount + suffix).toBytes(), amount + suffix);
+                assertEquals(expected, ByteSize.parse(amount + suffix).toBytes(), amount + suffix);
                 if (amount >= 0) {
-                    assertEquals(expected, DataSize.parse("+" + amount + suffix).toBytes(), "+" + amount + suffix);
+                    assertEquals(expected, ByteSize.parse("+" + amount + suffix).toBytes(), "+" + amount + suffix);
                 }
             }
         }
@@ -415,31 +419,31 @@ class DataSizeTest {
     @ParameterizedTest
     @ValueSource(strings = {"0", "+0", "-0", "000", "+000", "-000", "00000000000000000000", "+00000000000000000000", "-00000000000000000000"})
     void testParseZero(final String amount) {
-        assertSame(DataSize.ZERO, DataSize.parse(amount));
-        for (final DataUnit unit : DataUnit.values()) {
+        assertSame(ByteSize.ZERO, ByteSize.parse(amount));
+        for (final ByteUnit unit : ByteUnit.values()) {
             for (final String suffix : new String[] {unit.name(), " " + unit.name(), unit.getSymbol(), " " + unit.getSymbol()}) {
-                assertSame(DataSize.ZERO, DataSize.parse(amount + suffix), amount + suffix);
+                assertSame(ByteSize.ZERO, ByteSize.parse(amount + suffix), amount + suffix);
             }
         }
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testPrecisionBoundaries(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testPrecisionBoundaries(final ByteUnit unit) {
         for (final long bytes : boundaryByteCounts().toArray()) {
             assertOfMatchesBigInteger(bytes, unit);
-            assertConversionsMatchBigInteger(DataSize.ofBytes(bytes), unit);
+            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
         }
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testSamplesAgainstBigInteger(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testSamplesAgainstBigInteger(final ByteUnit unit) {
         // A fixed seed makes failures reproducible and gives every unit the same full-width samples.
         final Random random = new Random(0xDA7A51E);
         for (int i = 0; i < 256; i++) {
             final long bytes = random.nextLong();
-            assertConversionsMatchBigInteger(DataSize.ofBytes(bytes), unit);
+            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
             assertOfMatchesBigInteger(bytes, unit);
             // Scale the sample into the representable range so large units also exercise successful construction.
             assertOfMatchesBigInteger(bytes / unit.getBytes(), unit);
@@ -449,14 +453,14 @@ class DataSizeTest {
     @ParameterizedTest
     @MethodSource("boundaryByteCounts")
     void testSerialization(final long bytes) throws IOException, ClassNotFoundException {
-        final DataSize size = DataSize.ofBytes(bytes);
+        final ByteSize size = ByteSize.ofBytes(bytes);
         final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
             out.writeObject(size);
         }
-        final DataSize copy;
+        final ByteSize copy;
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
-            copy = (DataSize) in.readObject();
+            copy = (ByteSize) in.readObject();
         }
         assertEquals(size, copy);
         assertEquals(size.hashCode(), copy.hashCode());
@@ -465,26 +469,26 @@ class DataSizeTest {
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testTo(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testTo(final ByteUnit unit) {
         final long factor = unit.getBytes();
         for (final long bytes : new long[] {Long.MIN_VALUE, -factor - 1, -factor, -factor + 1, -1, 0, 1, factor - 1, factor, factor + 1, Long.MAX_VALUE}) {
-            assertConversionsMatchBigInteger(DataSize.ofBytes(bytes), unit);
+            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
         }
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testToBetweenUnits(final DataUnit source) {
+    @EnumSource(ByteUnit.class)
+    void testToBetweenUnits(final ByteUnit source) {
         final BigInteger sourceBytes = BigInteger.valueOf(source.getBytes());
-        for (final DataUnit target : DataUnit.values()) {
+        for (final ByteUnit target : ByteUnit.values()) {
             final BigInteger targetBytes = BigInteger.valueOf(target.getBytes());
             // Include the smallest positive source amount that converts exactly, when its byte count fits in a long.
             final long step = targetBytes.divide(sourceBytes.gcd(targetBytes)).longValueExact();
             for (final long amount : new long[] {-step, -7, -1, 0, 1, 7, step}) {
                 final BigInteger bytes = sourceBytes.multiply(BigInteger.valueOf(amount));
                 if (bytes.bitLength() < Long.SIZE) {
-                    final DataSize size = DataSize.of(amount, source);
+                    final ByteSize size = ByteSize.of(amount, source);
                     assertEquals(bytes.longValueExact(), size.toBytes());
                     assertConversionsMatchBigInteger(size, target);
                 }
@@ -495,7 +499,7 @@ class DataSizeTest {
     @ParameterizedTest
     @MethodSource("boundaryByteCounts")
     void testToBytesIntExact(final long bytes) {
-        final DataSize size = DataSize.ofBytes(bytes);
+        final ByteSize size = ByteSize.ofBytes(bytes);
         if (bytes >= Integer.MIN_VALUE && bytes <= Integer.MAX_VALUE) {
             assertEquals((int) bytes, size.toBytesIntExact());
         } else {
@@ -504,8 +508,8 @@ class DataSizeTest {
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testToExactBoundaries(final DataUnit unit) {
+    @EnumSource(ByteUnit.class)
+    void testToExactBoundaries(final ByteUnit unit) {
         // Check the extreme whole units that fit in a long byte count and both sides of each int limit in the target unit.
         final long minimum = Long.MIN_VALUE / unit.getBytes();
         final long maximum = Long.MAX_VALUE / unit.getBytes();
@@ -515,12 +519,12 @@ class DataSizeTest {
                 continue;
             }
             final long bytes = amount * unit.getBytes();
-            assertConversionsMatchBigInteger(DataSize.ofBytes(bytes), unit);
+            assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes), unit);
             if (bytes > Long.MIN_VALUE) {
-                assertConversionsMatchBigInteger(DataSize.ofBytes(bytes - 1), unit);
+                assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes - 1), unit);
             }
             if (bytes < Long.MAX_VALUE) {
-                assertConversionsMatchBigInteger(DataSize.ofBytes(bytes + 1), unit);
+                assertConversionsMatchBigInteger(ByteSize.ofBytes(bytes + 1), unit);
             }
         }
     }
@@ -535,11 +539,11 @@ class DataSizeTest {
         "-9223372036854775808, BYTES, -9223372036854775808",
         "9223372036854775807, BYTES, 9223372036854775807"
     })
-    void testToExactExamples(final String input, final DataUnit unit, final long expected) {
-        final DataSize size = DataSize.parse(input);
+    void testToExactExamples(final String input, final ByteUnit unit, final long expected) {
+        final ByteSize size = ByteSize.parse(input);
         assertTrue(size.isMultipleOf(unit));
         assertEquals(expected, size.toExact(unit));
-        assertEquals(size, DataSize.of(expected, unit));
+        assertEquals(size, ByteSize.of(expected, unit));
     }
 
     @ParameterizedTest
@@ -551,8 +555,8 @@ class DataSizeTest {
         "4 KiB, KILOBYTES, 4",
         "-4 KiB, KILOBYTES, -4"
     })
-    void testToExactFractionalUnits(final String input, final DataUnit unit, final long truncated) {
-        final DataSize size = DataSize.parse(input);
+    void testToExactFractionalUnits(final String input, final ByteUnit unit, final long truncated) {
+        final ByteSize size = ByteSize.parse(input);
         assertFalse(size.isMultipleOf(unit));
         assertThrows(ArithmeticException.class, () -> size.toExact(unit));
         assertThrows(ArithmeticException.class, () -> size.toIntExact(unit));
@@ -560,29 +564,29 @@ class DataSizeTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = DataUnit.class, names = {"KILOBYTES", "KIBIBYTES"})
-    void testToExactRemainders(final DataUnit unit) {
+    @EnumSource(value = ByteUnit.class, names = {"KILOBYTES", "KIBIBYTES"})
+    void testToExactRemainders(final ByteUnit unit) {
         // Exercise every possible signed remainder for the smallest decimal and binary prefixes.
         for (long remainder = 1 - unit.getBytes(); remainder < unit.getBytes(); remainder++) {
-            assertConversionsMatchBigInteger(DataSize.ofBytes(remainder), unit);
+            assertConversionsMatchBigInteger(ByteSize.ofBytes(remainder), unit);
         }
     }
 
     @Test
     void testToIntExactChecksTargetUnitRange() {
-        final DataSize size = DataUnit.GIBIBYTES.of(2);
-        assertTrue(size.isMultipleOf(DataUnit.BYTES));
-        assertEquals(2_147_483_648L, size.toExact(DataUnit.BYTES));
+        final ByteSize size = ByteUnit.GIBIBYTES.of(2);
+        assertTrue(size.isMultipleOf(ByteUnit.BYTES));
+        assertEquals(2_147_483_648L, size.toExact(ByteUnit.BYTES));
         assertThrows(ArithmeticException.class, size::toBytesIntExact);
-        assertThrows(ArithmeticException.class, () -> size.toIntExact(DataUnit.BYTES));
-        assertEquals(2048, size.toIntExact(DataUnit.MEBIBYTES));
-        assertEquals(Integer.MIN_VALUE, DataUnit.GIBIBYTES.of(-2).toBytesIntExact());
+        assertThrows(ArithmeticException.class, () -> size.toIntExact(ByteUnit.BYTES));
+        assertEquals(2048, size.toIntExact(ByteUnit.MEBIBYTES));
+        assertEquals(Integer.MIN_VALUE, ByteUnit.GIBIBYTES.of(-2).toBytesIntExact());
     }
 
     @ParameterizedTest
     @ValueSource(longs = {Long.MIN_VALUE, -1, 0, 1, Long.MAX_VALUE})
     void testToNullUnit(final long bytes) {
-        final DataSize size = DataSize.ofBytes(bytes);
+        final ByteSize size = ByteSize.ofBytes(bytes);
         assertThrows(NullPointerException.class, () -> size.isMultipleOf(null));
         assertThrows(NullPointerException.class, () -> size.to(null));
         assertThrows(NullPointerException.class, () -> size.toExact(null));
@@ -598,7 +602,7 @@ class DataSizeTest {
         "9223372036854775807, 9223372036854775807B"
     })
     void testToString(final long bytes, final String expected) {
-        assertEquals(expected, DataSize.ofBytes(bytes).toString());
+        assertEquals(expected, ByteSize.ofBytes(bytes).toString());
     }
 
     @Test
@@ -610,10 +614,10 @@ class DataSizeTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("ar-EG"));
             for (final long bytes : boundaryByteCounts().toArray()) {
-                assertEquals(BigInteger.valueOf(bytes).toString() + "B", DataSize.ofBytes(bytes).toString());
+                assertEquals(BigInteger.valueOf(bytes).toString() + "B", ByteSize.ofBytes(bytes).toString());
             }
-            assertEquals("1000000B", DataSize.of(1, DataUnit.MEGABYTES).toString());
-            assertEquals("1048576B", DataSize.of(1, DataUnit.MEBIBYTES).toString());
+            assertEquals("1000000B", ByteSize.of(1, ByteUnit.MEGABYTES).toString());
+            assertEquals("1048576B", ByteSize.of(1, ByteUnit.MEBIBYTES).toString());
         } finally {
             // Restore the category-specific defaults after the general default, which resets both categories.
             Locale.setDefault(defaultLocale);
@@ -624,23 +628,23 @@ class DataSizeTest {
 
     @Test
     void testToStringIndependentOfUnit() {
-        assertEquals("1000B", DataSize.of(1, DataUnit.KILOBYTES).toString());
-        assertEquals("1024B", DataSize.of(1, DataUnit.KIBIBYTES).toString());
-        assertEquals("1000000B", DataSize.of(1000, DataUnit.KILOBYTES).toString());
-        assertEquals("1000000B", DataSize.of(1, DataUnit.MEGABYTES).toString());
+        assertEquals("1000B", ByteSize.of(1, ByteUnit.KILOBYTES).toString());
+        assertEquals("1024B", ByteSize.of(1, ByteUnit.KIBIBYTES).toString());
+        assertEquals("1000000B", ByteSize.of(1000, ByteUnit.KILOBYTES).toString());
+        assertEquals("1000000B", ByteSize.of(1, ByteUnit.MEGABYTES).toString());
     }
 
     @ParameterizedTest
-    @EnumSource(DataUnit.class)
-    void testZero(final DataUnit unit) {
-        assertFalse(DataSize.ZERO.isPositive());
-        assertTrue(DataSize.ZERO.isMultipleOf(unit));
-        assertEquals(0, DataSize.ZERO.toBytes());
-        assertEquals(0, DataSize.ZERO.toBytesIntExact());
-        assertEquals(0, DataSize.ZERO.to(unit));
-        assertEquals(0, DataSize.ZERO.toExact(unit));
-        assertEquals(0, DataSize.ZERO.toIntExact(unit));
-        assertSame(DataSize.ZERO, DataSize.of(0, unit));
-        assertSame(DataSize.ZERO, DataSize.ofBytes(0));
+    @EnumSource(ByteUnit.class)
+    void testZero(final ByteUnit unit) {
+        assertFalse(ByteSize.ZERO.isPositive());
+        assertTrue(ByteSize.ZERO.isMultipleOf(unit));
+        assertEquals(0, ByteSize.ZERO.toBytes());
+        assertEquals(0, ByteSize.ZERO.toBytesIntExact());
+        assertEquals(0, ByteSize.ZERO.to(unit));
+        assertEquals(0, ByteSize.ZERO.toExact(unit));
+        assertEquals(0, ByteSize.ZERO.toIntExact(unit));
+        assertSame(ByteSize.ZERO, ByteSize.of(0, unit));
+        assertSame(ByteSize.ZERO, ByteSize.ofBytes(0));
     }
 }

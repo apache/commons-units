@@ -24,7 +24,8 @@ limitations under the License.
   <body>
     <release version="1.0.0" date="YYYY-MM-DD" description="This is the first release. Java 8 or later is required.">
       <!-- ADD -->
-      <action type="add" dev="ggregory" due-to="Gary Gregory">Add DataSize and DataUnit to represent, parse, compare, and convert data sizes in decimal and binary units.</action>
+      <action type="add">Add BitSize to represent signed bit counts and convert them to whole bytes exactly or with a specified rounding mode.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize and ByteUnit to represent, parse, compare, and convert byte counts in decimal and binary units.</action>
     </release>
   </body>
 </document>

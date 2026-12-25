@@ -18,21 +18,21 @@
 package org.apache.commons.units;
 
 /**
- * Units of data size with distinct decimal and binary prefixes.
+ * The byte and its decimal and binary multiples.
  *
  * <p>
  * Decimal prefixes denote powers of 1000, and binary prefixes denote powers of 1024. The symbols distinguish these units, for example {@code kB} for a
  * kilobyte and {@code KiB} for a kibibyte. All units are whole multiples of a byte. The supported prefixes extend through exa and exbi, whose byte counts
- * fit in a {@code long}.
+ * fit in a {@code long}. Use {@link BitSize} for counts of individual bits.
  * </p>
  *
  * <p>
- * Use {@link #of(long)} to create a {@link DataSize} in a known unit. For example, {@code DataUnit.KILOBYTES.of(4)} represents 4,000 bytes,
- * while {@code DataUnit.KIBIBYTES.of(4)} represents 4,096 bytes.
+ * Use {@link #of(long)} to create a {@link ByteSize} in a known unit. For example, {@code ByteUnit.KILOBYTES.of(4)} represents 4,000 bytes,
+ * while {@code ByteUnit.KIBIBYTES.of(4)} represents 4,096 bytes.
  * </p>
  *
  * <table class="striped">
- * <caption>Data unit sizes</caption>
+ * <caption>Bytes per unit</caption>
  * <thead>
  * <tr><th scope="col">Constant</th><th scope="col">Symbol</th><th scope="col">Power</th><th scope="col" style="text-align: right;">Bytes per unit</th></tr>
  * </thead>
@@ -54,9 +54,9 @@ package org.apache.commons.units;
  * </table>
  *
  * @since 1.0.0
- * @see DataSize
+ * @see ByteSize
  */
-public enum DataUnit {
+public enum ByteUnit {
 
     /**
      * Bytes ({@code B}).
@@ -144,12 +144,12 @@ public enum DataUnit {
     private final String symbol;
 
     /**
-     * Constructs a data unit.
+     * Constructs a byte unit.
      *
      * @param bytes The number of bytes in one unit.
      * @param symbol The unit symbol.
      */
-    DataUnit(final long bytes, final String symbol) {
+    ByteUnit(final long bytes, final String symbol) {
         this.bytes = bytes;
         // Division truncates toward zero, giving the inclusive bounds. For example, whole exbibytes range from -8 to 7.
         maximumAmount = Long.MAX_VALUE / bytes;
@@ -176,29 +176,29 @@ public enum DataUnit {
     }
 
     /**
-     * Creates a data size from a whole number of these units.
+     * Creates a byte size from a whole number of these units.
      *
      * <p>
-     * This method is equivalent to {@code DataSize.of(amount, this)}. Use it to express a size directly in the chosen unit.
-     * The resulting size stores the signed byte count. An amount of zero returns {@link DataSize#ZERO}.
+     * This method is equivalent to {@code ByteSize.of(amount, this)}. Use it to express a size directly in the chosen unit.
+     * The resulting size stores the signed byte count. An amount of zero returns {@link ByteSize#ZERO}.
      * </p>
      *
      * <pre>{@code
-     * DataSize limit = DataUnit.MEBIBYTES.of(256);
-     * limit.toIntExact(DataUnit.KIBIBYTES);   // 262144
-     * DataUnit.EXBIBYTES.of(-8).toBytes();    // Long.MIN_VALUE
-     * DataUnit.EXBIBYTES.of(8);               // throws ArithmeticException
+     * ByteSize limit = ByteUnit.MEBIBYTES.of(256);
+     * limit.toIntExact(ByteUnit.KIBIBYTES);   // 262144
+     * ByteUnit.EXBIBYTES.of(-8).toBytes();    // Long.MIN_VALUE
+     * ByteUnit.EXBIBYTES.of(8);               // throws ArithmeticException
      * }</pre>
      *
      * @param amount The amount in this unit, positive, zero, or negative.
-     * @return The data size, not null.
+     * @return The byte size, not null.
      * @throws ArithmeticException if the byte count overflows a {@code long}.
-     * @see DataSize#of(long, DataUnit)
+     * @see ByteSize#of(long, ByteUnit)
      */
-    public DataSize of(final long amount) {
+    public ByteSize of(final long amount) {
         if (amount < minimumAmount || amount > maximumAmount) {
             throw new ArithmeticException("long overflow");
         }
-        return DataSize.ofBytes(amount * bytes);
+        return ByteSize.ofBytes(amount * bytes);
     }
 }

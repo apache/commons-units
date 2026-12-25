@@ -17,23 +17,28 @@
 
 # Apache Commons Units
 
-Apache Commons Units represents data sizes as signed byte counts. It requires Java 8 or later and has no runtime dependencies.
+Apache Commons Units represents data sizes as signed counts of bytes or bits. It requires Java 8 or later and has no runtime dependencies.
+
+## Whole bytes
+
+Use [ByteSize](apidocs/org/apache/commons/units/ByteSize.html) for whole bytes and
+[ByteUnit](apidocs/org/apache/commons/units/ByteUnit.html) to specify a unit such as a kilobyte or kibibyte.
 
 ```java
-import org.apache.commons.units.DataSize;
-import org.apache.commons.units.DataUnit;
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
 
-DataSize.parse("2 kB").toBytes();                      // 2000
-DataSize.parse("2 KiB").toBytes();                     // 2048
-DataSize.of(1, DataUnit.MEBIBYTES).toBytes();          // 1048576
-DataSize.ofBytes(-1500).to(DataUnit.KILOBYTES);        // -1
-DataSize.parse("128 kB").toExact(DataUnit.KIBIBYTES);  // 125
+ByteSize.parse("2 kB").toBytes();                      // 2000
+ByteSize.parse("2 KiB").toBytes();                     // 2048
+ByteSize.of(1, ByteUnit.MEBIBYTES).toBytes();          // 1048576
+ByteSize.ofBytes(-1500).to(ByteUnit.KILOBYTES);        // -1
+ByteSize.parse("128 kB").toExact(ByteUnit.KIBIBYTES);  // 125
 
-DataSize buffer = DataUnit.KIBIBYTES.of(64);
+ByteSize buffer = ByteUnit.KIBIBYTES.of(64);
 buffer.isPositive();                      // true
-buffer.isMultipleOf(DataUnit.KILOBYTES);  // false
+buffer.isMultipleOf(ByteUnit.KILOBYTES);  // false
 buffer.toBytesIntExact();                 // 65536
-buffer.toIntExact(DataUnit.KIBIBYTES);    // 64
+buffer.toIntExact(ByteUnit.KIBIBYTES);    // 64
 ```
 
 Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
@@ -42,12 +47,43 @@ Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary 
 - Use `toExact(unit)` for a `long` result or `toIntExact(unit)` for an `int` result when every byte must be preserved.
   Use `toBytesIntExact()` for an `int` byte count. Exact conversions throw `ArithmeticException` if they would discard bytes or overflow the result type.
 
-`DataSize.parse` ignores leading zeros when counting digits. It throws `IllegalArgumentException` for more than 19 digits
+`ByteSize.parse` accepts a signed decimal integer and an optional unit. An omitted unit means bytes.
+The parser ignores leading zeros when counting digits. It throws `IllegalArgumentException` for more than 19 significant digits
 and `NumberFormatException` for a 19-digit amount outside the `long` range, such as `9223372036854775808`.
-If the amount fits in a `long` but the byte count overflows, as in `8 EiB`, `DataSize.parse`, `DataSize.of`, and `DataUnit.of`
+If the amount fits in a `long` but the byte count overflows, as in `8 EiB`, `ByteSize.parse`, `ByteSize.of`, and `ByteUnit.of`
 throw `ArithmeticException`.
 
-See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API
-and the [unit table](apidocs/org/apache/commons/units/DataUnit.html) for supported symbols.
+## Bits and partial bytes
 
-[Read the original proposal.](proposal.md)
+Use [BitSize](apidocs/org/apache/commons/units/BitSize.html) when individual bits matter.
+For example, a packed row of seven pixels at four bits per pixel needs 28 bits.
+Round up to allocate space for the row. Round down to count how many complete bytes you can read from 28 bits.
+
+```java
+import java.math.RoundingMode;
+import org.apache.commons.units.BitSize;
+import org.apache.commons.units.ByteSize;
+
+BitSize row = BitSize.ofBits(7 * 4);
+ByteSize storage = row.toByteSize(RoundingMode.CEILING);
+storage.toBytes();                 // 4 bytes of storage
+BitSize.from(storage).toBits();    // 32 bits of capacity
+row.toBytes(RoundingMode.FLOOR);   // 3 complete bytes
+row.isByteAligned();               // false
+row.toString();                    // "28bit"
+```
+
+Use `toBytesExact()` for a `long` byte count or `toByteSizeExact()` for a `ByteSize`.
+Both throw `ArithmeticException` for this row because 28 bits include a partial byte.
+
+`BitSize.from(byteSize)` converts whole bytes to bits. It throws `ArithmeticException` if the bit count exceeds the range
+of a signed `long`. For example, 1 EiB fits in a `ByteSize` but exceeds the maximum `BitSize` by one bit.
+
+`ByteSize.parse` accepts byte units only and rejects the text `28bit` returned by `row.toString()`.
+
+## Further reading
+
+See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API
+and the [unit table](apidocs/org/apache/commons/units/ByteUnit.html) for the byte units accepted by `ByteSize.parse`.
+
+[Read the component proposal.](proposal.md)

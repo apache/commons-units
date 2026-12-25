@@ -17,14 +17,17 @@
 
 # Subject: [proposal] New component: Apache Commons Units
 
+*This copy uses the current type names. See the [original proposal on the Commons developer mailing list](https://lists.apache.org/thread.html/bf8z78qq2xxt948h70j4ohxgzgc154y3).*
+
 Hi all,
 
 I would like to propose a new component called Apache Commons Units.
 
-The initial code would come (and be removed) from the unreleased `org.apache.commons.lang3.unit` package in Commons Lang, which currently contains two types:
+The initial code would come (and be removed) from the unreleased `org.apache.commons.lang3.unit` package in Commons Lang.
+Commons Units would start with two types.
 
-- `DataSize`, an immutable value type representing a data size in bytes.
-- `DataUnit`, an enumeration of decimal and binary data units (kB, KiB, MB, MiB, etc.).
+- `ByteSize`, an immutable value type representing a signed count of bytes.
+- `ByteUnit`, an enumeration of byte units with decimal and binary prefixes (kB, KiB, MB, MiB, etc.).
 
 Neither type is currently used elsewhere in Commons Lang.
 
