@@ -42,11 +42,40 @@ buffer.toIntExact(ByteUnit.KIBIBYTES);    // 64
 
 Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
 
-`ByteSize.parse` accepts a signed decimal integer and an optional unit. An omitted unit means bytes.
-The parser ignores leading zeros when counting digits. It throws `IllegalArgumentException` for more than 19 significant digits
-and `NumberFormatException` for a 19-digit amount outside the `long` range, such as `9223372036854775808`.
-If the amount fits in a `long` but the byte count overflows, as in `8 EiB`, `ByteSize.parse`, `ByteSize.of`, and `ByteUnit.of`
-throw `ArithmeticException`.
+## Parsing byte sizes
+
+`ByteSize.parse` accepts a signed decimal amount and an optional unit. An omitted unit means bytes.
+A fractional amount is valid when it represents a whole number of bytes in the `long` range. Parsing never rounds.
+
+```java
+import org.apache.commons.units.ByteSize;
+
+ByteSize.parse("1.5 MiB").toBytes();   // 1572864
+ByteSize.parse("-0.5KiB").toBytes();   // -512
+ByteSize.parse("0.1 kB").toBytes();    // 100
+ByteSize.parse("0.1 KiB");             // throws ArithmeticException
+```
+
+One tenth of a kilobyte is exactly 100 bytes. One tenth of a kibibyte is 102.4 bytes, so the last call fails.
+The same rule applies without a unit. For example, `"1.0"` means one byte and `"1.5"` would require a partial byte.
+
+Use ASCII digits and an optional leading `+` or `-`. Use a period as the decimal point, with digits on both sides.
+The unit can be a case-sensitive symbol or enum constant name, with at most one ASCII space before it.
+For example, `"1.5MiB"`, `"1.5 MiB"`, and `"1.5 MEBIBYTES"` are equivalent.
+Other whitespace, grouping separators, and exponents are invalid.
+
+The 19-digit limit applies only to the integer part, excluding leading zeros. Trailing zeros in the fractional part are ignored.
+Without a decimal point, the amount must fit in a `long` before unit conversion. In all cases, the final byte count must fit in a `long`.
+
+| Input | Exception | Reason |
+| --- | --- | --- |
+| `.5 MiB` | `IllegalArgumentException` | A digit is required before the decimal point. |
+| `1.5 KB` | `IllegalArgumentException` | The unit is unknown. Use `kB` or `KiB`. |
+| `10000000000000000000` | `IllegalArgumentException` | The integer part has 20 digits. |
+| `9223372036854775808` | `NumberFormatException` | The integer amount exceeds `Long.MAX_VALUE`. |
+| `9223372036854775808.0` | `ArithmeticException` | The decimal amount converts to one byte more than `Long.MAX_VALUE`. |
+| `8 EiB` | `ArithmeticException` | The unit conversion exceeds `Long.MAX_VALUE` by one byte. |
+| `1.5 B` | `ArithmeticException` | The result contains a partial byte. |
 
 ## Converting to whole or fractional units
 
@@ -77,8 +106,19 @@ change.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);  // -2
   `int` range. `toInt` checks the range after rounding. `toBytesIntExact()` checks the original byte count.
 - `toBigDecimal(unit)` preserves every byte because all supported unit sizes are powers of 10 or powers of 2.
 
-`ByteSize.parse("1536 MiB")` accepts the original integer amount. It rejects `"1.5 GiB"` because the amount is fractional.
-The `BigDecimal` returned by `toBigDecimal(unit)` carries no unit.
+`ByteSize.parse("1536 MiB")` and `ByteSize.parse("1.5 GiB")` return equal sizes.
+To save a size in a particular unit, use `BigDecimal.toPlainString()` to avoid exponent notation and append the unit symbol.
+This preserves the exact size for every supported unit, even when expressing one byte in EiB takes 60 decimal places.
+
+```java
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
+
+ByteSize size = ByteUnit.MEBIBYTES.of(1536);
+ByteUnit unit = ByteUnit.GIBIBYTES;
+String text = size.toBigDecimal(unit).toPlainString() + " " + unit.getSymbol();
+ByteSize.parse(text).equals(size);  // true
+```
 
 ## Formatting byte sizes
 

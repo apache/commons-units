@@ -86,6 +86,7 @@ class ByteSizeTest {
         // Recover the original byte count without rounding, even for a fraction of an exbibyte.
         final BigDecimal units = size.toBigDecimal(unit);
         assertEquals(size.toBytes(), units.multiply(BigDecimal.valueOf(unit.getBytes())).longValueExact(), message);
+        assertEquals(size, ByteSize.parse(units.toPlainString() + " " + unit.getSymbol()), message);
         for (final RoundingMode mode : RoundingMode.values()) {
             final String context = message + " with " + mode;
             if (!exact && mode == RoundingMode.UNNECESSARY) {
@@ -175,7 +176,8 @@ class ByteSizeTest {
      * @return The character sequences.
      */
     private static Stream<CharSequence> parseCharSequences() {
-        return Stream.of(new StringBuilder("2 KiB"), new StringBuffer("2 KiB"), CharBuffer.wrap("2 KiB"));
+        return Stream.of(new StringBuilder("2 KiB"), new StringBuffer("2 KiB"), CharBuffer.wrap("2 KiB"),
+            new StringBuilder("2.048 kB"), new StringBuffer("2.048 kB"), CharBuffer.wrap("2.048 kB"));
     }
 
     /**
@@ -203,6 +205,7 @@ class ByteSizeTest {
         assertEquals(1, Integer.signum(upper.compareTo(lower)));
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "-9223372036854775808, 9223372036854775807, -1",
@@ -215,6 +218,7 @@ class ByteSizeTest {
         "0, -1, 1",
         "0, 0, 0"
     })
+    // @formatter:on
     void testCompareTo(final long first, final long second, final int expected) {
         assertEquals(expected, Integer.signum(ByteSize.ofBytes(first).compareTo(ByteSize.ofBytes(second))));
     }
@@ -264,6 +268,7 @@ class ByteSizeTest {
         assertFormats(bytes);
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "0, 0 B, 0 B",
@@ -292,6 +297,7 @@ class ByteSizeTest {
         "-9223372036854775808, -8 EiB, -9223372036854775808 B",
         "9223372036854775807, 9223372036854775807 B, 9223372036854775807 B"
     })
+    // @formatter:on
     void testFormatExamples(final String input, final String binary, final String decimal) {
         final ByteSize size = ByteSize.parse(input);
         assertEquals(binary, size.toBinaryUnitString());
@@ -382,6 +388,7 @@ class ByteSizeTest {
         "0009223372036854775808", "+0009223372036854775808", "-0009223372036854775809"})
     void testParseAmountOverflow(final String amount) {
         assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount));
+        assertThrows(ArithmeticException.class, () -> ByteSize.parse(amount + ".0"));
         for (final ByteUnit unit : ByteUnit.values()) {
             assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount + unit.getSymbol()));
             assertThrows(NumberFormatException.class, () -> ByteSize.parse(amount + " " + unit.name()));
@@ -414,7 +421,7 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2 KiB, 2048", "-2 MB, -2000000"})
+    @CsvSource({"2 KiB, 2048", "-2 MB, -2000000", "-0.5 KiB, -512"})
     void testParseCharBuffer(final String text, final long expected) {
         final CharBuffer buffer = CharBuffer.wrap("[" + text + "]", 1, text.length() + 1).asReadOnlyBuffer();
         buffer.mark();
@@ -425,7 +432,7 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "2 KB"})
+    @ValueSource(strings = {"", "2 KB", "1.5 KB", "1. KiB"})
     void testParseCharBufferInvalid(final String text) {
         final CharBuffer buffer = CharBuffer.wrap("[" + text + "]", 1, text.length() + 1).asReadOnlyBuffer();
         buffer.mark();
@@ -441,6 +448,7 @@ class ByteSizeTest {
         assertEquals(2048, ByteSize.parse(text).toBytes());
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "42, 42",
@@ -457,10 +465,88 @@ class ByteSizeTest {
         "-00042, -42",
         "00042B, 42",
         "+0002 kB, 2000",
-        "-0002 KIBIBYTES, -2048"
+        "-0002 KIBIBYTES, -2048",
+        "42.0, 42",
+        "1.0, 1",
+        "-00042.000 BYTES, -42",
+        "1.5 MiB, 1572864",
+        "1.5 MEBIBYTES, 1572864",
+        "+0001.5000MiB, 1572864",
+        "1.5MB, 1500000",
+        "1.5 kB, 1500",
+        "0.1 kB, 100",
+        "0.125 KiB, 128",
+        "0.0009765625 KIBIBYTES, 1",
+        "4.096 kB, 4096",
+        "-0.5 GiB, -536870912",
+        "-0000.001KILOBYTES, -1",
+        "1.5 GiB, 1610612736",
+        "9007199254740.993 kB, 9007199254740993",
+        "0.000000000000000001 EB, 1",
+        "0.000000000000000000867361737988403547205962240695953369140625 EiB, 1",
+        "9.223372036854775807 EB, 9223372036854775807",
+        "-9.223372036854775808 EB, -9223372036854775808"
     })
+    // @formatter:on
     void testParseExamples(final String text, final long expected) {
         assertEquals(expected, ByteSize.parse(text).toBytes());
+    }
+
+    @ParameterizedTest
+    @EnumSource(ByteUnit.class)
+    void testParseFractionalBoundaries(final ByteUnit unit) {
+        final BigDecimal factor = BigDecimal.valueOf(unit.getBytes());
+        for (final long limit : new long[] {Long.MIN_VALUE, Long.MAX_VALUE}) {
+            final BigDecimal bytes = BigDecimal.valueOf(limit);
+            final BigDecimal outside = bytes.add(BigDecimal.valueOf(Long.signum(limit)));
+            // Force a decimal point even for multiples of the unit, including both limits in bytes.
+            final String exact = bytes.divide(factor).setScale(60).toPlainString();
+            final String overflow = outside.divide(factor).setScale(60).toPlainString();
+            for (final String suffix : new String[] {unit.name(), " " + unit.name(), unit.getSymbol(), " " + unit.getSymbol()}) {
+                assertEquals(limit, ByteSize.parse(exact + suffix).toBytes(), exact + suffix);
+                assertThrows(ArithmeticException.class, () -> ByteSize.parse(overflow + suffix), overflow + suffix);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "1.5 B", "-0.1 BYTES", "0.1 KiB", "1.2 MiB", "0.0001kB", "-0.0000001 MB",
+        "1.00000000000000001 KiB", "9223372036854775807.1", "-9223372036854775808.1 B", "9.223372036854775808 EB",
+        "-9.223372036854775809 EB", "8.0 EiB", "-8.000000000000000001 EiB"})
+    void testParseFractionalInexactOrOverflow(final String text) {
+        assertThrows(ArithmeticException.class, () -> ByteSize.parse(text));
+    }
+
+    @Test
+    void testParseFractionalPadding() {
+        final String zeros = repeat('0', 10000);
+        assertSame(ByteSize.ZERO, ByteSize.parse("-" + zeros + "." + zeros + " EiB"));
+        assertEquals(-512, ByteSize.parse("-" + zeros + ".5" + zeros + " KiB").toBytes());
+        assertEquals(1500, ByteSize.parse("+" + zeros + "1.5" + zeros + "kB").toBytes());
+        assertThrows(ArithmeticException.class, () -> ByteSize.parse("1.5" + zeros + "1 MiB"));
+        assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse("1." + zeros + " KiB!"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(ByteUnit.class)
+    void testParseFractionalScales(final ByteUnit unit) {
+        final BigInteger factor = BigInteger.valueOf(unit.getBytes());
+        // For each decimal scale, test the smallest exact positive amount and both neighbors, with both signs.
+        for (int scale = 1; scale <= 61; scale++) {
+            final BigInteger denominator = BigInteger.TEN.pow(scale);
+            final BigInteger step = denominator.divide(denominator.gcd(factor));
+            for (final BigInteger magnitude : new BigInteger[] {step.subtract(BigInteger.ONE), step, step.add(BigInteger.ONE)}) {
+                for (final BigInteger unscaled : new BigInteger[] {magnitude, magnitude.negate()}) {
+                    final String text = new BigDecimal(unscaled, scale).toPlainString() + " " + unit.getSymbol();
+                    final BigInteger[] result = unscaled.multiply(factor).divideAndRemainder(denominator);
+                    if (result[1].signum() == 0) {
+                        assertEquals(result[0].longValueExact(), ByteSize.parse(text).toBytes(), text);
+                    } else {
+                        assertThrows(ArithmeticException.class, () -> ByteSize.parse(text), text);
+                    }
+                }
+            }
+        }
     }
 
     @ParameterizedTest
@@ -469,17 +555,22 @@ class ByteSizeTest {
     void testParseIndependentOfLocale(final ByteUnit unit) {
         assertEquals(unit.getBytes(), ByteSize.parse("1 " + unit.name()).toBytes());
         assertEquals(unit.getBytes(), ByteSize.parse("1 " + unit.getSymbol()).toBytes());
+        assertEquals(unit.getBytes(), ByteSize.parse("1.0 " + unit.getSymbol()).toBytes());
+        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse("1,0 " + unit.getSymbol()));
         assertThrows(IllegalArgumentException.class, () -> ByteSize.parse("1 " + unit.name().toLowerCase(Locale.ROOT)));
         assertThrows(IllegalArgumentException.class, () -> ByteSize.parse("1 " + unit.getSymbol().toLowerCase(Locale.ROOT)));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "B", "BYTES", "+", "-", "+B", "- B", " 1B", "1B ", "1 ", "1  B", "1\tB", "1\nB", "1\rB", "1B\n",
-        "1\u00a0B", "1\u2003B", "1\u0000B", "1 2B", "+ 1B", "1 KILO BYTES", "1 K i B", "1.5MB", ".5MB", "1e3B", "1E3B", "1,000B", "1_000B",
+        "1\u00a0B", "1\u2003B", "1\u0000B", "1 2B", "+ 1B", "1 KILO BYTES", "1 K i B", ".5MB", "1e3B", "1E3B", "1,000B", "1_000B",
+        ".", ".5 MiB", "+.5 KiB", "-.5 kB", "1.", "1. MiB", "1..5MB", "1.5.0 MB", "1.-5MB", "1.+5 MB", "1 .5MB", "1. 5MB", "1.5  MB", " 1.5 MB",
+        "1.5 MB ", "1.5\tMB", "1.5\nMB", "1.5\u00a0MB", "1,5 MB", "1.5e3B", "1.5E+3 B", "1.5_0MB", "1.\u0665MB", "1.\uff15MB",
+        "1\u066b5 MB", "1.5KB", "1.5 kib", "1.5 Mi", "1.5X", "0.0 ZB", "1.5 bit",
         "0x10B", "--1B", "++1B", "+-1B", "1B2", "1B!", "1B 2B", "1ZB", "1BYTE", "1bytes", "1kilobytes", "1b", "1KB", "1kb", "1Kib", "1kIB",
         "\u0661B", "\uff11B", "\u22121B", "\uff0b1B", "1K\u0130B", "1\u0085B", "1B\u2028", "1B\r\n", "0XB", "0 bytes", "-0KB", "+0 ZB", "1NOTAUNITX"})
     void testParseInvalid(final String text) {
-        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse(text));
+        assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(text));
     }
 
     @ParameterizedTest
@@ -501,23 +592,16 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"1500 B, KILOBYTES, '1.5 kB'", "1536 MiB, GIBIBYTES, '1.5 GiB'"})
-    void testParseRejectsFractionalOutput(final String input, final ByteUnit unit, final String fractional) {
-        final ByteSize size = ByteSize.parse(input);
-        assertEquals(fractional, size.toBigDecimal(unit).toPlainString() + " " + unit.getSymbol());
-        assertThrows(IllegalArgumentException.class, () -> ByteSize.parse(fractional));
-        assertEquals(size, ByteSize.parse(size.toString()));
-    }
-
-    @ParameterizedTest
     @ValueSource(ints = {20, 21, 1000})
-    void testParseTooManySignificantDigits(final int digits) {
+    void testParseTooManyIntegerDigits(final int digits) {
         final String magnitude = "1" + repeat('0', digits - 1);
         for (final String padding : new String[] {"", repeat('0', 32)}) {
             for (final String sign : new String[] {"", "+", "-"}) {
                 for (final String suffix : new String[] {"", "B", " B", "BYTES", " BYTES", "KiB", " KIBIBYTES"}) {
                     final String text = sign + padding + magnitude + suffix;
                     assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(text), text);
+                    final String decimal = sign + padding + magnitude + ".0" + suffix;
+                    assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(decimal), decimal);
                 }
             }
         }
@@ -527,7 +611,7 @@ class ByteSizeTest {
     @ValueSource(ints = {10, 11, 1000})
     void testParseTooManyUnitLetters(final int letters) {
         final String unit = "KILOBYTES" + repeat('X', letters - 9);
-        for (final String amount : new String[] {"0", "1", "+1", "-1"}) {
+        for (final String amount : new String[] {"0", "1", "+1", "-1", "1.5", "-0.0"}) {
             for (final String separator : new String[] {"", " "}) {
                 final String text = amount + separator + unit;
                 assertThrowsExactly(IllegalArgumentException.class, () -> ByteSize.parse(text), text);
@@ -557,7 +641,8 @@ class ByteSizeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"0", "+0", "-0", "000", "+000", "-000", "00000000000000000000", "+00000000000000000000", "-00000000000000000000"})
+    @ValueSource(strings = {"0", "+0", "-0", "000", "+000", "-000", "00000000000000000000", "+00000000000000000000", "-00000000000000000000",
+        "0.0", "-0.0", "+000.000", "-000.000"})
     void testParseZero(final String amount) {
         assertSame(ByteSize.ZERO, ByteSize.parse(amount));
         for (final ByteUnit unit : ByteUnit.values()) {
@@ -636,6 +721,7 @@ class ByteSizeTest {
         }
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "0, EXBIBYTES, 0",
@@ -651,6 +737,7 @@ class ByteSizeTest {
         "9223372036854775807 B, EXABYTES, 9.223372036854775807",
         "9223372036854775807 B, BYTES, 9223372036854775807"
     })
+    // @formatter:on
     void testToBigDecimal(final String input, final ByteUnit unit, final String expected) {
         assertEquals(expected, ByteSize.parse(input).toBigDecimal(unit).toPlainString());
     }
@@ -688,6 +775,7 @@ class ByteSizeTest {
         }
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "128 kB, KIBIBYTES, 125",
@@ -698,6 +786,7 @@ class ByteSizeTest {
         "-9223372036854775808, BYTES, -9223372036854775808",
         "9223372036854775807, BYTES, 9223372036854775807"
     })
+    // @formatter:on
     void testToExactExamples(final String input, final ByteUnit unit, final long expected) {
         final ByteSize size = ByteSize.parse(input);
         assertTrue(size.isMultipleOf(unit));
@@ -705,6 +794,7 @@ class ByteSizeTest {
         assertEquals(size, ByteSize.of(expected, unit));
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "1 kB, KIBIBYTES, 0, 0",
@@ -715,6 +805,7 @@ class ByteSizeTest {
         "4 KiB, KILOBYTES, 4, 4",
         "-4 KiB, KILOBYTES, -4, -5"
     })
+    // @formatter:on
     void testToFractionalUnits(final String input, final ByteUnit unit, final long truncated, final long floor) {
         final ByteSize size = ByteSize.parse(input);
         assertFalse(size.isMultipleOf(unit));
@@ -794,6 +885,7 @@ class ByteSizeTest {
         }
     }
 
+    // @formatter:off
     @ParameterizedTest
     @CsvSource({
         "-9223372036854775808, -9223372036854775808B",
@@ -802,6 +894,7 @@ class ByteSizeTest {
         "1024, 1024B",
         "9223372036854775807, 9223372036854775807B"
     })
+    // @formatter:on
     void testToString(final long bytes, final String expected) {
         assertEquals(expected, ByteSize.ofBytes(bytes).toString());
     }

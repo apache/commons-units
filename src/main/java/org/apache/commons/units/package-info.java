@@ -31,8 +31,13 @@
  * </p>
  *
  * <p>
- * Create a size with {@link org.apache.commons.units.ByteUnit#of(long) ByteUnit.of(long)} when the unit is known
+ * Use {@link org.apache.commons.units.ByteUnit#of(long) ByteUnit.of(long)} for a whole number of units
  * or {@link org.apache.commons.units.ByteSize#parse(CharSequence)} when reading text.
+ * Parsing accepts fractional amounts that represent whole bytes. For example, {@code "1.5 MiB"} represents 1,572,864 bytes,
+ * while {@code "1.5 B"} causes an {@link java.lang.ArithmeticException}. Parsing never rounds.
+ * </p>
+ *
+ * <p>
  * Compare sizes directly when checking a limit. For example, a 4 KiB block exceeds a 4 kB limit by 96 bytes, even though both sizes
  * round down to 4 whole kilobytes.
  * </p>
@@ -63,6 +68,7 @@
  * <pre>{@code
  * ByteSize block = ByteUnit.KIBIBYTES.of(4);
  * block.toBigDecimal(ByteUnit.KILOBYTES).toPlainString();  // "4.096"
+ * ByteSize.parse("4.096 kB").equals(block);                // true
  * block.to(ByteUnit.KILOBYTES, RoundingMode.CEILING);      // 5
  * }</pre>
  *

@@ -25,7 +25,7 @@ limitations under the License.
     <release version="1.0.0" date="YYYY-MM-DD" description="This is the first release. Java 8 or later is required.">
       <!-- ADD -->
       <action type="add" dev="ggregory" due-to="Gary Gregory">Add BitSize for signed bit counts, comparisons, checked arithmetic, and exact or explicitly rounded conversions to bytes.</action>
-      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize for signed byte counts, parsing, formatting, comparisons, checked arithmetic, and exact or explicitly rounded unit conversions.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize for signed byte counts, formatting, comparisons, checked arithmetic, and exact or explicitly rounded conversions. Parse fractional amounts that represent whole bytes.</action>
       <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteUnit to define the symbols and byte counts for decimal and binary units such as kB and KiB.</action>
     </release>
   </body>

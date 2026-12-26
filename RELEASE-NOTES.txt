@@ -27,7 +27,7 @@ Changes in this version include:
 
 New features:
 *             Add BitSize for signed bit counts, comparisons, checked arithmetic, and exact or explicitly rounded conversions to bytes. Thanks to Gary Gregory.
-*             Add ByteSize for signed byte counts, parsing, formatting, comparisons, checked arithmetic, and exact or explicitly rounded unit conversions. Thanks to Gary Gregory.
+*             Add ByteSize for signed byte counts, formatting, comparisons, checked arithmetic, and exact or explicitly rounded conversions. Parse fractional amounts that represent whole bytes. Thanks to Gary Gregory.
 *             Add ByteUnit to define the symbols and byte counts for decimal and binary units such as kB and KiB. Thanks to Gary Gregory.
 
 

@@ -144,9 +144,14 @@ import java.util.regex.Pattern;
  * <h2>Parsing and formatting</h2>
  *
  * <p>
- * {@link #parse(CharSequence)} accepts a decimal integer with an optional sign and an optional unit. The default unit is bytes. A unit can be a
- * case-sensitive symbol or enum constant name, either adjacent to the amount or separated by one ASCII space. For example, {@code "2KiB"},
- * {@code "2 KiB"}, and {@code "2 KIBIBYTES"} are equivalent. The parser rejects fractional amounts and leading or trailing whitespace.
+ * {@link #parse(CharSequence)} accepts a signed decimal amount and an optional unit. The default unit is bytes.
+ * A fractional amount is valid only if it represents a whole number of bytes. For example, {@code "1.5 MiB"} and {@code "1536 KiB"}
+ * both represent 1,572,864 bytes. Parsing {@code "1.5 B"} throws {@link ArithmeticException} because parsing never rounds.
+ * </p>
+ *
+ * <p>
+ * A unit can be a case-sensitive symbol or enum constant name, either adjacent to the amount or separated by one ASCII space.
+ * For example, {@code "2KiB"}, {@code "2 KiB"}, and {@code "2 KIBIBYTES"} are equivalent.
  * </p>
  *
  * <p>
@@ -169,8 +174,9 @@ import java.util.regex.Pattern;
  * <h2>Range and overflow</h2>
  *
  * <p>
- * The byte count ranges from {@link Long#MIN_VALUE} to {@link Long#MAX_VALUE}, inclusive. {@link #of(long, ByteUnit)}, {@link ByteUnit#of(long)}, and
- * {@link #parse(CharSequence)} throw {@link ArithmeticException} if multiplying the amount by the number of bytes per unit would overflow a {@code long}.
+ * The byte count ranges from {@link Long#MIN_VALUE} to {@link Long#MAX_VALUE}, inclusive. For input without a decimal point,
+ * {@link #parse(CharSequence)} first reads the amount as a {@code long}. Once the amount is parsed, conversion to bytes
+ * throws {@link ArithmeticException} on overflow, just as {@link #of(long, ByteUnit)} and {@link ByteUnit#of(long)} do.
  * For example, -8 EiB is exactly {@code Long.MIN_VALUE} bytes, while 8 EiB exceeds {@code Long.MAX_VALUE} by one byte.
  * </p>
  *
@@ -196,10 +202,10 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
         ByteUnit.PETABYTES, ByteUnit.EXABYTES};
 
     /**
-     * A signed decimal integer with at most 19 significant digits, optionally followed by a space and a unit name or symbol.
-     * The longest supported unit names contain nine letters. Leading zeros are matched possessively to avoid backtracking through them.
+     * A signed integer part, optional fractional digits, and optional unit name or symbol.
+     * Match leading zeros and fractional digits possessively to avoid backtracking through long runs of digits.
      */
-    private static final Pattern PARSE_PATTERN = Pattern.compile("([+-]?(?:0++|0*+[1-9][0-9]{0,18}))(?: ?([a-zA-Z]{1,9}))?");
+    private static final Pattern PARSE_PATTERN = Pattern.compile("([+-]?(?:0++|0*+[1-9][0-9]{0,18}))(?:\\.([0-9]++))?(?: ?([a-zA-Z]{1,9}))?");
 
     /**
      * Divides two signed counts for size arithmetic and unit conversions.
@@ -287,17 +293,31 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     }
 
     /**
-     * Parses a byte size from a signed decimal integer and an optional unit.
+     * Parses a signed decimal amount and an optional unit as a whole number of bytes without rounding.
      *
      * <p>
-     * The amount consists of one or more ASCII digits, optionally preceded by {@code +} or {@code -}. Any number of leading zeros is accepted. At most
-     * 19 significant digits are allowed, excluding leading zeros, and the amount must fit in a {@code long}. The unit contains one to nine ASCII letters
-     * and must match a {@link ByteUnit} constant name or {@linkplain ByteUnit#getSymbol() symbol} case-sensitively. It may be separated from the amount by
-     * a single ASCII space ({@code U+0020}). An omitted unit means bytes. No other whitespace, fractions, exponents, or grouping separators are accepted.
+     * The amount starts with an optional {@code +} or {@code -} followed by one or more ASCII digits. An optional fractional part consists
+     * of a period and one or more ASCII digits. The integer part may contain up to 19 digits, excluding leading zeros.
+     * The 19-digit limit does not apply to the fractional part. For example, expressing one byte in EiB requires 60 decimal places.
+     * Trailing zeros in the fractional part are ignored. Exponents and grouping separators are not accepted.
      * </p>
      *
      * <p>
-     * One decimal kilobyte ({@code kB}) is 1,000 bytes and one binary kibibyte ({@code KiB}) is 1,024 bytes.
+     * The unit must match a {@link ByteUnit} constant name or {@linkplain ByteUnit#getSymbol() symbol} case-sensitively.
+     * It may follow the amount directly or after a single ASCII space ({@code U+0020}). No other whitespace is allowed.
+     * An omitted unit means bytes. For example, {@code "1.0"} represents one byte, while parsing {@code "1.5"} throws {@link ArithmeticException}.
+     * </p>
+     *
+     * <p>
+     * The result must be an exact whole number of bytes in the {@code long} range. For example, {@code "0.1 kB"} represents
+     * exactly 100 bytes, while {@code "0.1 KiB"} represents 102.4 bytes and causes an {@link ArithmeticException}.
+     * To read back a value from {@link #toBigDecimal(ByteUnit)}, use {@link BigDecimal#toPlainString()} and append the unit.
+     * </p>
+     *
+     * <p>
+     * Without a decimal point, the amount must fit in a {@code long} before unit conversion. For example, the parser throws
+     * {@link NumberFormatException} when reading {@code "9223372036854775808"} as an integer and {@link ArithmeticException}
+     * when converting {@code "9223372036854775808.0"} to bytes.
      * </p>
      *
      * <p>
@@ -320,12 +340,20 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * ByteSize.parse("-0 KiB").toBytes();           // 0
      * }</pre>
      *
+     * <pre>{@code
+     * ByteSize.parse("1.5 MiB").toBytes();      // 1572864
+     * ByteSize.parse("-0.5KiB").toBytes();      // -512
+     * ByteSize.parse("+001.500 kB").toBytes();  // 1500
+     * ByteSize.parse("0.1 KiB");                // throws ArithmeticException
+     * }</pre>
+     *
      * @param text The text to parse, not null.
      * @return The byte size, not null.
      * @throws NullPointerException if {@code text} is null.
-     * @throws IllegalArgumentException if the syntax is invalid, including more than 19 significant digits, or the unit is unknown.
-     * @throws NumberFormatException if the amount has at most 19 significant digits but is outside the range of a {@code long}.
-     * @throws ArithmeticException if the byte count overflows a {@code long}.
+     * @throws IllegalArgumentException if the syntax is invalid, the integer part exceeds 19 digits excluding leading zeros, or the unit is unknown.
+     * @throws NumberFormatException if an amount without a decimal point meets the digit limit but is outside the {@code long} range.
+     * @throws ArithmeticException if converting the amount to bytes would require rounding or overflow a {@code long}.
+     * @see #toBigDecimal(ByteUnit)
      * @see #toBinaryUnitString()
      * @see #toDecimalUnitString()
      * @see #toString()
@@ -336,14 +364,47 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
         if (!matcher.matches()) {
             throw new IllegalArgumentException("Invalid byte size: " + input);
         }
-        final long amount = Long.parseLong(matcher.group(1));
-        final String suffix = matcher.group(2);
+        final String suffix = matcher.group(3);
+        final int fractionStart = matcher.start(2);
+        if (fractionStart < 0) {
+            final long amount = Long.parseLong(matcher.group(1));
+            return parseUnit(suffix).of(amount);
+        }
+        final ByteUnit unit = parseUnit(suffix);
+        // Trim redundant zeros before constructing the decimal. Keep at least one digit on each side of the point.
+        int end = matcher.end(2);
+        while (end > fractionStart + 1 && input.charAt(end - 1) == '0') {
+            end--;
+        }
+        // Even one byte in EiB (2^-60) needs only 60 decimal places. Any additional nonzero digit implies a partial byte.
+        if (end - fractionStart > 60) {
+            throw new ArithmeticException("Fractional byte count");
+        }
+        final int lastIntegerDigit = matcher.end(1) - 1;
+        final boolean negative = input.charAt(0) == '-';
+        int start = negative || input.charAt(0) == '+' ? 1 : 0;
+        while (start < lastIntegerDigit && input.charAt(start) == '0') {
+            start++;
+        }
+        final BigDecimal magnitude = new BigDecimal(input.substring(start, end));
+        final BigDecimal amount = negative ? magnitude.negate() : magnitude;
+        return ofBytes(amount.multiply(BigDecimal.valueOf(unit.getBytes())).longValueExact());
+    }
+
+    /**
+     * Resolves a case-sensitive unit suffix, defaulting to bytes.
+     *
+     * @param suffix The unit symbol or name, or null if omitted.
+     * @return The byte unit, not null.
+     * @throws IllegalArgumentException if the unit is unknown.
+     */
+    private static ByteUnit parseUnit(final String suffix) {
         if (suffix == null) {
-            return ofBytes(amount);
+            return ByteUnit.BYTES;
         }
         for (final ByteUnit unit : ByteUnit.values()) {
             if (suffix.equals(unit.name()) || suffix.equals(unit.getSymbol())) {
-                return of(amount, unit);
+                return unit;
             }
         }
         throw new IllegalArgumentException("Unknown byte unit: " + suffix);
@@ -603,18 +664,21 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * }</pre>
      *
      * <p>
-     * The returned {@link BigDecimal} contains only the number of units. {@link #parse(CharSequence)} rejects fractional amounts
-     * such as {@code "1.5 kB"} and interprets an integer without a unit as bytes. Use {@link #toString() ByteSize.toString()},
-     * {@link #toBinaryUnitString()}, or {@link #toDecimalUnitString()} to produce text that parses back to the original size.
+     * The returned {@link BigDecimal} contains only the number of units. To preserve the size when reading it back with
+     * {@link #parse(CharSequence)}, use {@link BigDecimal#toPlainString()} to avoid exponent notation and append the unit symbol.
+     * Without a unit, the parser interprets the amount as bytes.
      * </p>
      *
      * <pre>{@code
-     * ByteSize block = ByteUnit.KIBIBYTES.of(2);
-     * block.toBigDecimal(ByteUnit.KIBIBYTES).toPlainString();  // "2"
-     * ByteSize.parse("2").toBytes();                           // 2
-     * block.toString();                                        // "2048B"
-     * ByteSize.parse(block.toString()).equals(block);          // true
+     * ByteSize block = ByteSize.ofBytes(1536);
+     * ByteUnit unit = ByteUnit.KIBIBYTES;
+     * String text = block.toBigDecimal(unit).toPlainString() + " " + unit.getSymbol();
+     * ByteSize.parse(text).equals(block);  // true
      * }</pre>
+     *
+     * <p>
+     * To format a size in whole units, use {@link #toBinaryUnitString()}, {@link #toDecimalUnitString()}, or {@link #toString() ByteSize.toString()}.
+     * </p>
      *
      * @param unit The target unit, not null.
      * @return The exact number of units, not null.
