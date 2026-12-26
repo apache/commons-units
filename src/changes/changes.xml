@@ -24,10 +24,9 @@ limitations under the License.
   <body>
     <release version="1.0.0" date="YYYY-MM-DD" description="This is the first release. Java 8 or later is required.">
       <!-- ADD -->
-      <action type="add">Add BitSize to represent signed bit counts and convert them to whole bytes exactly or with a specified rounding mode.</action>
-      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize and ByteUnit to represent, parse, compare, and convert byte counts in decimal and binary units.</action>
-      <action type="add">Require an explicit RoundingMode for ByteSize conversions that can discard partial units. Use toBigDecimal for exact fractional results.</action>
-      <action type="add">Add plus, minus, dividedBy, and dividedByExact to ByteSize and BitSize with overflow checks and explicit rounding for division.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add BitSize for signed bit counts, comparisons, checked arithmetic, and exact or explicitly rounded conversions to bytes.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteSize for signed byte counts, parsing, formatting, comparisons, checked arithmetic, and exact or explicitly rounded unit conversions.</action>
+      <action type="add" dev="ggregory" due-to="Gary Gregory">Add ByteUnit to define the symbols and byte counts for decimal and binary units such as kB and KiB.</action>
     </release>
   </body>
 </document>

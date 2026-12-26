@@ -104,6 +104,37 @@ class ByteSizeTest {
     }
 
     /**
+     * Checks the unit and spelling independently of the unit table by removing one exact factor at a time.
+     *
+     * @param size The original size.
+     * @param text The formatted size.
+     * @param factor The ratio between successive units.
+     * @param symbols The symbols starting with bytes.
+     */
+    private static void assertFormat(final ByteSize size, final String text, final int factor, final String... symbols) {
+        long amount = size.toBytes();
+        int index = 0;
+        while (amount != 0 && amount % factor == 0) {
+            amount /= factor;
+            index++;
+        }
+        assertEquals(amount + " " + symbols[index], text, size::toString);
+        assertEquals(size, ByteSize.parse(text), text);
+    }
+
+    /**
+     * Checks both exact formats and the original byte representation.
+     *
+     * @param bytes The signed byte count.
+     */
+    private static void assertFormats(final long bytes) {
+        final ByteSize size = ByteSize.ofBytes(bytes);
+        assertFormat(size, size.toBinaryUnitString(), 1024, "B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB");
+        assertFormat(size, size.toDecimalUnitString(), 1000, "B", "kB", "MB", "GB", "TB", "PB", "EB");
+        assertEquals(bytes + "B", size.toString());
+    }
+
+    /**
      * Checks factory results and overflow against arbitrary-precision multiplication.
      *
      * @param amount The amount in the specified unit.
@@ -218,6 +249,85 @@ class ByteSizeTest {
         assertNotEquals(size, null);
         assertNotEquals(size, "1024B");
         assertNotEquals(ByteSize.ofBytes(Long.MIN_VALUE), ByteSize.ofBytes(Long.MAX_VALUE));
+    }
+
+    @Test
+    void testFormatAllShortValues() {
+        for (int bytes = Short.MIN_VALUE; bytes <= Short.MAX_VALUE; bytes++) {
+            assertFormats(bytes);
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("boundaryByteCounts")
+    void testFormatBoundaries(final long bytes) {
+        assertFormats(bytes);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, 0 B, 0 B",
+        "-0 EiB, 0 B, 0 B",
+        "1, 1 B, 1 B",
+        "-1, -1 B, -1 B",
+        "1000, 1000 B, 1 kB",
+        "1024, 1 KiB, 1024 B",
+        "1500, 1500 B, 1500 B",
+        "1536, 1536 B, 1536 B",
+        "-64000, -64000 B, -64 kB",
+        "64 KiB, 64 KiB, 65536 B",
+        "-64 KiB, -64 KiB, -65536 B",
+        "+0128 kB, 125 KiB, 128 kB",
+        "125 KIBIBYTES, 125 KiB, 128 kB",
+        "-128000, -125 KiB, -128 kB",
+        "1024000, 1000 KiB, 1024 kB",
+        "1000 kB, 1000000 B, 1 MB",
+        "1024 KiB, 1 MiB, 1048576 B",
+        "1500 kB, 1500000 B, 1500 kB",
+        "1536 KiB, 1536 KiB, 1572864 B",
+        "1536 MiB, 1536 MiB, 1610612736 B",
+        "9007199254740993, 9007199254740993 B, 9007199254740993 B",
+        "1 EB, 976562500000000 KiB, 1 EB",
+        "1 EiB, 1 EiB, 1152921504606846976 B",
+        "-9223372036854775808, -8 EiB, -9223372036854775808 B",
+        "9223372036854775807, 9223372036854775807 B, 9223372036854775807 B"
+    })
+    void testFormatExamples(final String input, final String binary, final String decimal) {
+        final ByteSize size = ByteSize.parse(input);
+        assertEquals(binary, size.toBinaryUnitString());
+        assertEquals(decimal, size.toDecimalUnitString());
+        assertEquals(size, ByteSize.parse(binary));
+        assertEquals(size, ByteSize.parse(decimal));
+    }
+
+    @Test
+    @DefaultLocale("ar-EG")
+    void testFormatIndependentOfLocale() {
+        assertEquals("-125 KiB", ByteSize.ofBytes(-128000).toBinaryUnitString());
+        assertEquals("-128 kB", ByteSize.ofBytes(-128000).toDecimalUnitString());
+        assertFormats(Long.MAX_VALUE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ByteUnit.class)
+    void testFormatUnitMultiples(final ByteUnit unit) {
+        final long factor = unit.getBytes();
+        // Check exact multiples and their immediate neighbors, including the extreme representable multiples.
+        for (final long amount : new long[] {Long.MIN_VALUE / factor, -7, -2, -1, 0, 1, 2, 7, Long.MAX_VALUE / factor}) {
+            final long bytes = Math.multiplyExact(amount, factor);
+            assertFormats(bytes);
+            if (bytes > Long.MIN_VALUE) {
+                assertFormats(bytes - 1);
+            }
+            if (bytes < Long.MAX_VALUE) {
+                assertFormats(bytes + 1);
+            }
+        }
+        final Random random = new Random(0xF04A7);
+        for (int i = 0; i < 256; i++) {
+            final long bytes = random.nextLong();
+            assertFormats(bytes / factor * factor);
+        }
     }
 
     @ParameterizedTest

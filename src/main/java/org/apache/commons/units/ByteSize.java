@@ -150,14 +150,20 @@ import java.util.regex.Pattern;
  * </p>
  *
  * <p>
- * {@link #toString()} always writes the decimal byte count followed by {@code B}, independently of the locale. Parsing this text recovers the exact value,
- * including its sign. The original unit and spelling are discarded.
+ * {@link #toString()} always writes the byte count followed immediately by {@code B}.
+ * For a nonzero size, {@link #toBinaryUnitString()} chooses the largest binary unit that divides the byte count exactly.
+ * {@link #toDecimalUnitString()} does the same for decimal units. Both return {@code "0 B"} for zero.
+ * All three formats use ASCII decimal digits without leading zeros. Only negative amounts have a sign ({@code -}).
+ * The text is independent of the locale and parses back to the same size. The original unit and spelling are discarded.
  * </p>
  *
  * <pre>{@code
- * ByteSize size = ByteSize.parse("+002 KiB");
- * size.toString();                               // "2048B"
- * ByteSize.parse(size.toString()).equals(size);  // true
+ * ByteSize size = ByteSize.parse("+0128 kB");
+ * size.toString();                                          // "128000B"
+ * size.toBinaryUnitString();                                // "125 KiB"
+ * size.toDecimalUnitString();                               // "128 kB"
+ * ByteSize.parse(size.toBinaryUnitString()).equals(size);   // true
+ * ByteSize.parse(size.toDecimalUnitString()).equals(size);  // true
  * }</pre>
  *
  * <h2>Range and overflow</h2>
@@ -180,6 +186,14 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     public static final ByteSize ZERO = new ByteSize(0);
 
     private static final long serialVersionUID = 1L;
+
+    /** Binary multiples of a byte, in increasing order. */
+    private static final ByteUnit[] BINARY_UNITS = {ByteUnit.KIBIBYTES, ByteUnit.MEBIBYTES, ByteUnit.GIBIBYTES, ByteUnit.TEBIBYTES,
+        ByteUnit.PEBIBYTES, ByteUnit.EXBIBYTES};
+
+    /** Decimal multiples of a byte, in increasing order. */
+    private static final ByteUnit[] DECIMAL_UNITS = {ByteUnit.KILOBYTES, ByteUnit.MEGABYTES, ByteUnit.GIGABYTES, ByteUnit.TERABYTES,
+        ByteUnit.PETABYTES, ByteUnit.EXABYTES};
 
     /**
      * A signed decimal integer with at most 19 significant digits, optionally followed by a space and a unit name or symbol.
@@ -312,6 +326,9 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * @throws IllegalArgumentException if the syntax is invalid, including more than 19 significant digits, or the unit is unknown.
      * @throws NumberFormatException if the amount has at most 19 significant digits but is outside the range of a {@code long}.
      * @throws ArithmeticException if the byte count overflows a {@code long}.
+     * @see #toBinaryUnitString()
+     * @see #toDecimalUnitString()
+     * @see #toString()
      */
     public static ByteSize parse(final CharSequence text) {
         final String input = Objects.requireNonNull(text, "text").toString();
@@ -419,6 +436,25 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     @Override
     public boolean equals(final Object obj) {
         return this == obj || obj instanceof ByteSize && bytes == ((ByteSize) obj).bytes;
+    }
+
+    /**
+     * Formats this size using the largest exact unit, keeping zero in bytes.
+     *
+     * @param units The units in increasing order, each a multiple of the preceding unit.
+     * @return The signed amount and unit symbol separated by a space.
+     */
+    private String format(final ByteUnit[] units) {
+        ByteUnit unit = ByteUnit.BYTES;
+        if (!isZero()) {
+            for (final ByteUnit candidate : units) {
+                if (!isMultipleOf(candidate)) {
+                    break;
+                }
+                unit = candidate;
+            }
+        }
+        return bytes / unit.getBytes() + " " + unit.getSymbol();
     }
 
     /**
@@ -568,8 +604,8 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      *
      * <p>
      * The returned {@link BigDecimal} contains only the number of units. {@link #parse(CharSequence)} rejects fractional amounts
-     * such as {@code "1.5 kB"} and interprets an integer without a unit as bytes. Use {@link #toString() ByteSize.toString()}
-     * to produce text that parses back to the original size.
+     * such as {@code "1.5 kB"} and interprets an integer without a unit as bytes. Use {@link #toString() ByteSize.toString()},
+     * {@link #toBinaryUnitString()}, or {@link #toDecimalUnitString()} to produce text that parses back to the original size.
      * </p>
      *
      * <pre>{@code
@@ -589,6 +625,30 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
     public BigDecimal toBigDecimal(final ByteUnit unit) {
         final long divisor = Objects.requireNonNull(unit, "unit").getBytes();
         return BigDecimal.valueOf(bytes).divide(BigDecimal.valueOf(divisor));
+    }
+
+    /**
+     * Formats this size in whole binary units without rounding.
+     *
+     * <p>
+     * For a nonzero multiple of 1,024 bytes, this method chooses the largest binary unit from {@code KiB} through {@code EiB}
+     * that divides the byte count exactly. Otherwise, it uses bytes. Zero is formatted as {@code "0 B"}.
+     * The text is independent of the locale and {@link #parse(CharSequence)} recovers the exact size.
+     * </p>
+     *
+     * <pre>{@code
+     * ByteUnit.KIBIBYTES.of(1024).toBinaryUnitString();       // "1 MiB"
+     * ByteUnit.KIBIBYTES.of(1536).toBinaryUnitString();       // "1536 KiB"
+     * ByteSize.ofBytes(1536).toBinaryUnitString();            // "1536 B"
+     * ByteSize.ofBytes(Long.MIN_VALUE).toBinaryUnitString();  // "-8 EiB"
+     * }</pre>
+     *
+     * @return A decimal integer, one ASCII space, and the {@linkplain ByteUnit#getSymbol() unit symbol}, not null.
+     * @see #toDecimalUnitString()
+     * @see #toString()
+     */
+    public String toBinaryUnitString() {
+        return format(BINARY_UNITS);
     }
 
     /**
@@ -627,6 +687,30 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      */
     public int toBytesIntExact() {
         return Math.toIntExact(bytes);
+    }
+
+    /**
+     * Formats this size in whole decimal units without rounding.
+     *
+     * <p>
+     * For a nonzero multiple of 1,000 bytes, this method chooses the largest decimal unit from {@code kB} through {@code EB}
+     * that divides the byte count exactly. Otherwise, it uses bytes. Zero is formatted as {@code "0 B"}.
+     * The text is independent of the locale and {@link #parse(CharSequence)} recovers the exact size.
+     * </p>
+     *
+     * <pre>{@code
+     * ByteUnit.KILOBYTES.of(1000).toDecimalUnitString();  // "1 MB"
+     * ByteUnit.KILOBYTES.of(1500).toDecimalUnitString();  // "1500 kB"
+     * ByteSize.ofBytes(1500).toDecimalUnitString();       // "1500 B"
+     * ByteSize.ofBytes(-64000).toDecimalUnitString();     // "-64 kB"
+     * }</pre>
+     *
+     * @return A decimal integer, one ASCII space, and the {@linkplain ByteUnit#getSymbol() unit symbol}, not null.
+     * @see #toBinaryUnitString()
+     * @see #toString()
+     */
+    public String toDecimalUnitString() {
+        return format(DECIMAL_UNITS);
     }
 
     /**
@@ -752,6 +836,8 @@ public final class ByteSize implements Comparable<ByteSize>, Serializable {
      * </p>
      *
      * @return The byte count followed by {@code B}.
+     * @see #toBinaryUnitString()
+     * @see #toDecimalUnitString()
      */
     @Override
     public String toString() {

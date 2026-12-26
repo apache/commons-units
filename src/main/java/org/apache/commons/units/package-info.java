@@ -73,6 +73,16 @@
  * checks the range after rounding. A positive size can round to zero, so check the rounded count if the API requires a positive value.
  * </p>
  *
+ * <h2>Formatting byte sizes</h2>
+ *
+ * <p>
+ * For 128,000 bytes, {@link org.apache.commons.units.ByteSize#toBinaryUnitString()} returns {@code "125 KiB"} and
+ * {@link org.apache.commons.units.ByteSize#toDecimalUnitString()} returns {@code "128 kB"}.
+ * Each method chooses the largest unit in its family that divides a nonzero byte count exactly. Both return {@code "0 B"} for zero.
+ * {@link org.apache.commons.units.ByteSize#toString()} always uses bytes, in this example {@code "128000B"}.
+ * All three representations parse back to the same size with {@link org.apache.commons.units.ByteSize#parse(CharSequence)}.
+ * </p>
+ *
  * <h2>Bits and partial bytes</h2>
  *
  * <p>

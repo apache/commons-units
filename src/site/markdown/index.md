@@ -78,8 +78,38 @@ change.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);  // -2
 - `toBigDecimal(unit)` preserves every byte because all supported unit sizes are powers of 10 or powers of 2.
 
 `ByteSize.parse("1536 MiB")` accepts the original integer amount. It rejects `"1.5 GiB"` because the amount is fractional.
-The `BigDecimal` returned by `toBigDecimal(unit)` carries no unit. To save a size as text and read it back with `ByteSize.parse`,
-use `ByteSize.toString()`. For example, 2 KiB is written as `2048B`.
+The `BigDecimal` returned by `toBigDecimal(unit)` carries no unit.
+
+## Formatting byte sizes
+
+Use `toBinaryUnitString()` for binary units and `toDecimalUnitString()` for decimal units.
+For a nonzero size, each method chooses the largest unit in its family that divides the byte count exactly.
+For example, `toBinaryUnitString()` writes the 1.5 GiB budget above as `1536 MiB`.
+Both methods use bytes when no larger unit divides the count exactly and return `0 B` for zero.
+
+```java
+import org.apache.commons.units.ByteSize;
+
+ByteSize size = ByteSize.parse("64 KiB");
+size.toBinaryUnitString();                                // "64 KiB"
+size.toDecimalUnitString();                               // "65536 B"
+size.toString();                                          // "65536B"
+ByteSize.parse(size.toBinaryUnitString()).equals(size);   // true
+ByteSize.parse(size.toDecimalUnitString()).equals(size);  // true
+```
+
+Both methods put one ASCII space between the amount and the unit symbol.
+`toString()` always writes the byte count followed immediately by `B`.
+All three formats use ASCII decimal digits without leading zeros. Only negative amounts have a sign (`-`).
+The output is locale-independent and parses back to the original size with `ByteSize.parse`.
+
+| Bytes | `toBinaryUnitString()` | `toDecimalUnitString()` | `toString()` |
+| ---: | --- | --- | --- |
+| 0 | `0 B` | `0 B` | `0B` |
+| 1,536 | `1536 B` | `1536 B` | `1536B` |
+| 128,000 | `125 KiB` | `128 kB` | `128000B` |
+| 1,048,576 | `1 MiB` | `1048576 B` | `1048576B` |
+| -65,536 | `-64 KiB` | `-65536 B` | `-65536B` |
 
 ## Bits and partial bytes
 

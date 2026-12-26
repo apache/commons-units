@@ -26,8 +26,9 @@ This is the first release. Java 8 or later is required.
 Changes in this version include:
 
 New features:
-*             Add BitSize to represent signed bit counts and convert them to whole bytes exactly or with a specified rounding mode.
-*             Add ByteSize and ByteUnit to represent, parse, compare, and convert byte counts in decimal and binary units. Thanks to Gary Gregory.
+*             Add BitSize for signed bit counts, comparisons, checked arithmetic, and exact or explicitly rounded conversions to bytes. Thanks to Gary Gregory.
+*             Add ByteSize for signed byte counts, parsing, formatting, comparisons, checked arithmetic, and exact or explicitly rounded unit conversions. Thanks to Gary Gregory.
+*             Add ByteUnit to define the symbols and byte counts for decimal and binary units such as kB and KiB. Thanks to Gary Gregory.
 
 
 
