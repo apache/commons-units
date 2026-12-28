@@ -18,16 +18,45 @@
 # Apache Commons Units
 
 Apache Commons Units provides immutable data sizes in bytes and bits with support for comparisons, conversions, and arithmetic.
-It requires Java 8 or later and has no runtime dependencies.
 
-Use [ByteSize] for whole bytes and [BitSize] when individual bits matter.
+## Introducing Commons Unit
+
+Apache Commons Units requires Java 8 or later and has no runtime dependencies.
+
+[ByteSize] counts whole bytes and [BitSize] counts individual bits.
 Both types store signed `long` counts. A negative count can represent a decrease in size.
+One byte contains eight bits, so a `BitSize` converts exactly to a `ByteSize` when its bit count is a multiple of eight.
 
-## Whole bytes
+Use the [ByteUnit] enum to specify a unit when creating or converting a `ByteSize`.
+For example, `ByteUnit.KIBIBYTES.of(1)` creates a `ByteSize` of 1,024 bytes.
+Converting that size with [`BitSize.from(byteSize)`][BitSize] gives 8,192 bits.
 
-[ByteUnit] distinguishes decimal units from binary units.
-Decimal prefixes use powers of 1,000 and binary prefixes use powers of 1,024.
-For example, one kilobyte (`kB`) is 1,000 bytes and one kibibyte (`KiB`) is 1,024 bytes. Unit symbols are case-sensitive.
+The decimal prefix **kilo** (`k`) means 1,000.[^bipm]
+The binary prefix **kibi** (`Ki`) means 1,024.[^nist]
+One kibibyte (`KiB`) therefore contains 24 more bytes than one kilobyte (`kB`).
+Larger decimal units use powers of 1,000 and larger binary units use powers of 1,024.
+
+Unit symbols follow the IEC conventions.[^iec]
+`ByteSize.parse` matches them case-sensitively. For example, it accepts `kB` and `KiB` but rejects `KB`.
+
+| Constant | Symbol | Power | Bytes per unit |
+| --- | --- | --- | ---: |
+| [`BYTES`](apidocs/org/apache/commons/units/ByteUnit.html#BYTES) | `B` | 2<sup>0</sup> | `1` |
+| [`KILOBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#KILOBYTES) | `kB` | 10<sup>3</sup> | `1,000` |
+| [`KIBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#KIBIBYTES) | `KiB` | 2<sup>10</sup> | `1,024` |
+| [`MEGABYTES`](apidocs/org/apache/commons/units/ByteUnit.html#MEGABYTES) | `MB` | 10<sup>6</sup> | `1,000,000` |
+| [`MEBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#MEBIBYTES) | `MiB` | 2<sup>20</sup> | `1,048,576` |
+| [`GIGABYTES`](apidocs/org/apache/commons/units/ByteUnit.html#GIGABYTES) | `GB` | 10<sup>9</sup> | `1,000,000,000` |
+| [`GIBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#GIBIBYTES) | `GiB` | 2<sup>30</sup> | `1,073,741,824` |
+| [`TERABYTES`](apidocs/org/apache/commons/units/ByteUnit.html#TERABYTES) | `TB` | 10<sup>12</sup> | `1,000,000,000,000` |
+| [`TEBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#TEBIBYTES) | `TiB` | 2<sup>40</sup> | `1,099,511,627,776` |
+| [`PETABYTES`](apidocs/org/apache/commons/units/ByteUnit.html#PETABYTES) | `PB` | 10<sup>15</sup> | `1,000,000,000,000,000` |
+| [`PEBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#PEBIBYTES) | `PiB` | 2<sup>50</sup> | `1,125,899,906,842,624` |
+| [`EXABYTES`](apidocs/org/apache/commons/units/ByteUnit.html#EXABYTES) | `EB` | 10<sup>18</sup> | `1,000,000,000,000,000,000` |
+| [`EXBIBYTES`](apidocs/org/apache/commons/units/ByteUnit.html#EXBIBYTES) | `EiB` | 2<sup>60</sup> | `1,152,921,504,606,846,976` |
+[Bytes per unit]
+
+## Creating and comparing byte sizes
 
 Use [`ByteUnit.of(long)`][ByteUnit] for a whole number of units or [`ByteSize.parse(CharSequence)`][ByteSize] when reading text.
 Use [`toBytes()`][ByteSize] for the exact byte count.
@@ -193,7 +222,7 @@ The output is locale-independent and parses back to the original size with `Byte
 | -65,536 | `-64 KiB` | `-65536 B` | `-65536B` |
 [Byte size formats]
 
-## Bits and partial bytes
+## Working with bits and partial bytes
 
 Use [`BitSize.ofBits(long)`][BitSize] for a known bit count.
 For a nonnegative count, call [`toBytes(RoundingMode)`][BitSize] with [`CEILING`][RoundingMode.CEILING]
@@ -223,7 +252,7 @@ of a signed `long`. For example, 1 EiB fits in a `ByteSize` but exceeds the maxi
 
 `ByteSize.parse` accepts byte units only and rejects the text `28bit` returned by `row.toString()`.
 
-## Arithmetic
+## Performing arithmetic
 
 Arithmetic requires two `ByteSize` values or two `BitSize` values. `plus` and `minus` return a size of the same type.
 `dividedBy` and `dividedByExact` return a unitless `long` count.
@@ -270,12 +299,16 @@ Both operands may be negative. For example, dividing 5 bytes by -2 bytes gives -
 All four methods throw `ArithmeticException` on overflow, including division of `Long.MIN_VALUE` by -1.
 Both division methods throw `ArithmeticException` for a zero divisor.
 
-## Further reading
+## Learning more
 
 See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API
 and the [unit table][ByteUnit] for the byte units accepted by `ByteSize.parse`.
 
 [Read the component proposal.](proposal.md)
+
+[^bipm]: BIPM, [SI prefixes](https://www.bipm.org/en/measurement-units/si-prefixes).
+[^nist]: NIST, [Prefixes for binary multiples](https://physics.nist.gov/cuu/Units/binary.html).
+[^iec]: IEC, [Units and symbols](https://styleguide.iec.ch/?docs=iec/typographic/units-and-symbols).
 
 [ArithmeticException]: https://docs.oracle.com/javase/8/docs/api/java/lang/ArithmeticException.html
 [BitSize]: apidocs/org/apache/commons/units/BitSize.html

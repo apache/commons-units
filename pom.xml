@@ -112,7 +112,7 @@ limitations under the License.
             <configuration>
               <inputDirectory>${project.basedir}/src/site/markdown</inputDirectory>
               <outputDirectory>${project.build.directory}/package-guide</outputDirectory>
-              <pegdownExtensions>TABLES,FENCED_CODE_BLOCKS</pegdownExtensions>
+              <pegdownExtensions>TABLES,FENCED_CODE_BLOCKS,FOOTNOTES</pegdownExtensions>
             </configuration>
           </execution>
         </executions>
@@ -147,6 +147,9 @@ limitations under the License.
                       <replaceregex pattern="&lt;table&gt;(.*?)(&lt;caption&gt;.*?&lt;/caption&gt;)\s*&lt;/table&gt;"
                         replace='&lt;table class="striped"&gt;\2\1&lt;/table&gt;' flags="gs"/>
                       <replacestring from='align="right"' to='style="text-align: right;"'/>
+                      <!-- Java 8 doclint rejects Flexmark's self-closing rule and numeric footnote return arrow. -->
+                      <replacestring from="&lt;hr /&gt;" to="&lt;hr&gt;"/>
+                      <replacestring from="&amp;#8617;" to="&#8617;"/>
                       <replacestring from="*/" to="*&amp;#47;"/>
                     </tokenfilter>
                   </filterchain>
