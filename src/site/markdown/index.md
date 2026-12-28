@@ -17,12 +17,20 @@
 
 # Apache Commons Units
 
-Apache Commons Units represents data sizes as signed counts of bytes or bits. It requires Java 8 or later and has no runtime dependencies.
+Apache Commons Units provides immutable data sizes in bytes and bits with support for comparisons, conversions, and arithmetic.
+It requires Java 8 or later and has no runtime dependencies.
+
+Use [ByteSize] for whole bytes and [BitSize] when individual bits matter.
+Both types store signed `long` counts. A negative count can represent a decrease in size.
 
 ## Whole bytes
 
-Use [ByteSize](apidocs/org/apache/commons/units/ByteSize.html) for whole bytes and
-[ByteUnit](apidocs/org/apache/commons/units/ByteUnit.html) to specify a unit such as a kilobyte or kibibyte.
+[ByteUnit] distinguishes decimal units from binary units.
+Decimal prefixes use powers of 1,000 and binary prefixes use powers of 1,024.
+For example, one kilobyte (`kB`) is 1,000 bytes and one kibibyte (`KiB`) is 1,024 bytes. Unit symbols are case-sensitive.
+
+Use [`ByteUnit.of(long)`][ByteUnit] for a whole number of units or [`ByteSize.parse(CharSequence)`][ByteSize] when reading text.
+Use [`toBytes()`][ByteSize] for the exact byte count.
 
 ```java
 import org.apache.commons.units.ByteSize;
@@ -40,7 +48,35 @@ buffer.toBytesIntExact();                 // 65536
 buffer.toIntExact(ByteUnit.KIBIBYTES);    // 64
 ```
 
-Unit symbols are case-sensitive. Decimal prefixes use powers of 1000 and binary prefixes use powers of 1024.
+Compare sizes directly when checking a limit. A 4 KiB block exceeds a 4 kB limit by 96 bytes,
+even though both sizes round down to 4 whole kilobytes.
+
+```java
+import java.math.RoundingMode;
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
+
+ByteSize limit = ByteSize.parse("4 kB");
+ByteSize block = ByteUnit.KIBIBYTES.of(4);
+boolean exceedsLimit = block.compareTo(limit) > 0;       // true
+int bytes = block.toBytesIntExact();                     // 4096
+block.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);        // 4
+boolean whole = block.isMultipleOf(ByteUnit.KILOBYTES);  // false
+```
+
+`block.toExact(ByteUnit.KILOBYTES)` throws [`ArithmeticException`][ArithmeticException] because converting to whole kilobytes would discard 96 bytes.
+The block is exactly 4.096 kB. Storing it in 1 kB chunks requires five chunks.
+
+```java
+import java.math.RoundingMode;
+import org.apache.commons.units.ByteSize;
+import org.apache.commons.units.ByteUnit;
+
+ByteSize block = ByteUnit.KIBIBYTES.of(4);
+block.toBigDecimal(ByteUnit.KILOBYTES).toPlainString();  // "4.096"
+ByteSize.parse("4.096 kB").equals(block);                // true
+block.to(ByteUnit.KILOBYTES, RoundingMode.CEILING);      // 5
+```
 
 ## Parsing byte sizes
 
@@ -76,6 +112,7 @@ Without a decimal point, the amount must fit in a `long` before unit conversion.
 | `9223372036854775808.0` | `ArithmeticException` | The decimal amount converts to one byte more than `Long.MAX_VALUE`. |
 | `8 EiB` | `ArithmeticException` | The unit conversion exceeds `Long.MAX_VALUE` by one byte. |
 | `1.5 B` | `ArithmeticException` | The result contains a partial byte. |
+[Parsing errors]
 
 ## Converting to whole or fractional units
 
@@ -98,13 +135,17 @@ change.to(ByteUnit.KILOBYTES, RoundingMode.DOWN);   // -1
 change.to(ByteUnit.KILOBYTES, RoundingMode.FLOOR);  // -2
 ```
 
-- To reject partial units, use `toExact(unit)` for a `long` or `toIntExact(unit)` for an `int`. Both throw `ArithmeticException` when
-  converting 1,536 MiB to whole GiB because 512 MiB would be left over. Use `isMultipleOf(unit)` to check divisibility first.
-- To round, use `to(unit, roundingMode)` for a `long` or `toInt(unit, roundingMode)` for an `int`. Both require an explicit `RoundingMode`.
+- To reject partial units, use [`toExact(unit)`][ByteSize] for a `long` or [`toIntExact(unit)`][ByteSize] for an `int`.
+  Both throw `ArithmeticException` when converting 1,536 MiB to whole GiB because 512 MiB would be left over.
+  Use [`isMultipleOf(unit)`][ByteSize] to check divisibility first.
+- To round, use [`to(unit, roundingMode)`][ByteSize] for a `long` or [`toInt(unit, roundingMode)`][ByteSize] for an `int`.
+  Both require an explicit [`RoundingMode`][RoundingMode].
   Use `DOWN` to truncate toward zero, `FLOOR` to round toward negative infinity, or `UNNECESSARY` to reject a partial unit.
 - `toIntExact(unit)` and `toInt(unit, roundingMode)` also throw `ArithmeticException` if the result in the requested unit exceeds the
-  `int` range. `toInt` checks the range after rounding. `toBytesIntExact()` checks the original byte count.
-- `toBigDecimal(unit)` preserves every byte because all supported unit sizes are powers of 10 or powers of 2.
+  `int` range. `toInt` checks the range after rounding.
+  For APIs that take a byte count as an `int`, use [`toBytesIntExact()`][ByteSize] to check the original byte count.
+  A positive size can round to zero, so check the rounded count if the API requires a positive value.
+- [`toBigDecimal(unit)`][ByteSize] preserves every byte because all supported unit sizes are powers of 10 or powers of 2.
 
 `ByteSize.parse("1536 MiB")` and `ByteSize.parse("1.5 GiB")` return equal sizes.
 To save a size in a particular unit, use `BigDecimal.toPlainString()` to avoid exponent notation and append the unit symbol.
@@ -122,7 +163,7 @@ ByteSize.parse(text).equals(size);  // true
 
 ## Formatting byte sizes
 
-Use `toBinaryUnitString()` for binary units and `toDecimalUnitString()` for decimal units.
+Use [`toBinaryUnitString()`][ByteSize] for binary units and [`toDecimalUnitString()`][ByteSize] for decimal units.
 For a nonzero size, each method chooses the largest unit in its family that divides the byte count exactly.
 For example, `toBinaryUnitString()` writes the 1.5 GiB budget above as `1536 MiB`.
 Both methods use bytes when no larger unit divides the count exactly and return `0 B` for zero.
@@ -139,7 +180,7 @@ ByteSize.parse(size.toDecimalUnitString()).equals(size);  // true
 ```
 
 Both methods put one ASCII space between the amount and the unit symbol.
-`toString()` always writes the byte count followed immediately by `B`.
+[`toString()`][ByteSize] always writes the byte count followed immediately by `B`.
 All three formats use ASCII decimal digits without leading zeros. Only negative amounts have a sign (`-`).
 The output is locale-independent and parses back to the original size with `ByteSize.parse`.
 
@@ -150,12 +191,15 @@ The output is locale-independent and parses back to the original size with `Byte
 | 128,000 | `125 KiB` | `128 kB` | `128000B` |
 | 1,048,576 | `1 MiB` | `1048576 B` | `1048576B` |
 | -65,536 | `-64 KiB` | `-65536 B` | `-65536B` |
+[Byte size formats]
 
 ## Bits and partial bytes
 
-Use [BitSize](apidocs/org/apache/commons/units/BitSize.html) when individual bits matter.
+Use [`BitSize.ofBits(long)`][BitSize] for a known bit count.
+For a nonnegative count, call [`toBytes(RoundingMode)`][BitSize] with [`CEILING`][RoundingMode.CEILING]
+to allocate storage or [`FLOOR`][RoundingMode.FLOOR] to count complete bytes.
 For example, a packed row of seven pixels at four bits per pixel needs 28 bits.
-Round up to allocate space for the row. Round down to count how many complete bytes you can read from 28 bits.
+The row requires four bytes of storage but contains only three complete bytes.
 
 ```java
 import java.math.RoundingMode;
@@ -171,10 +215,10 @@ row.isByteAligned();               // false
 row.toString();                    // "28bit"
 ```
 
-Use `toBytesExact()` for a `long` byte count or `toByteSizeExact()` for a `ByteSize`.
+Use [`toBytesExact()`][BitSize] for a `long` byte count or [`toByteSizeExact()`][BitSize] for a `ByteSize`.
 Both throw `ArithmeticException` for this row because 28 bits include a partial byte.
 
-`BitSize.from(byteSize)` converts whole bytes to bits. It throws `ArithmeticException` if the bit count exceeds the range
+[`BitSize.from(byteSize)`][BitSize] converts whole bytes to bits. It throws `ArithmeticException` if the bit count exceeds the range
 of a signed `long`. For example, 1 EiB fits in a `ByteSize` but exceeds the maximum `BitSize` by one bit.
 
 `ByteSize.parse` accepts byte units only and rejects the text `28bit` returned by `row.toString()`.
@@ -185,7 +229,9 @@ Arithmetic requires two `ByteSize` values or two `BitSize` values. `plus` and `m
 `dividedBy` and `dividedByExact` return a unitless `long` count.
 
 For example, use `toExact(ByteUnit.KIBIBYTES)` to express a memory budget in KiB.
-Use `dividedByExact(buffer)` to count 64 KiB buffers when the budget must divide evenly.
+Use [`dividedByExact(buffer)`][ByteSize] to count 64 KiB buffers when the budget must divide evenly.
+For a nonnegative budget and a positive buffer size, use [`dividedBy(buffer, RoundingMode.FLOOR)`][ByteSize]
+to count how many complete buffers fit when some space may remain.
 
 ```java
 import java.math.RoundingMode;
@@ -197,6 +243,9 @@ ByteSize budget = ByteUnit.MEBIBYTES.of(1536);
 ByteSize buffer = ByteUnit.KIBIBYTES.of(64);
 budget.toExact(ByteUnit.KIBIBYTES);  // 1572864
 budget.dividedByExact(buffer);       // 24576
+
+ByteSize remaining = budget.minus(ByteSize.ofBytes(1));
+remaining.dividedBy(buffer, RoundingMode.FLOOR);  // 24575
 
 ByteSize header = ByteSize.ofBytes(32);
 ByteSize payload = ByteUnit.KIBIBYTES.of(1);
@@ -210,6 +259,9 @@ word.dividedBy(sample, RoundingMode.FLOOR);    // 2
 word.dividedBy(sample, RoundingMode.CEILING);  // 3
 ```
 
+After subtracting one byte from the budget, one fewer complete buffer fits.
+`remaining.dividedByExact(buffer)` throws `ArithmeticException` because 65,535 bytes remain after allocating 24,575 buffers.
+
 Two complete 12-bit samples fit in 32 bits. Storing 32 bits in 12-bit groups takes three groups.
 `word.dividedByExact(sample)` throws `ArithmeticException` because 8 bits remain.
 It is equivalent to `word.dividedBy(sample, RoundingMode.UNNECESSARY)`.
@@ -221,6 +273,14 @@ Both division methods throw `ArithmeticException` for a zero divisor.
 ## Further reading
 
 See the [package documentation](apidocs/org/apache/commons/units/package-summary.html) for the full API
-and the [unit table](apidocs/org/apache/commons/units/ByteUnit.html) for the byte units accepted by `ByteSize.parse`.
+and the [unit table][ByteUnit] for the byte units accepted by `ByteSize.parse`.
 
 [Read the component proposal.](proposal.md)
+
+[ArithmeticException]: https://docs.oracle.com/javase/8/docs/api/java/lang/ArithmeticException.html
+[BitSize]: apidocs/org/apache/commons/units/BitSize.html
+[ByteSize]: apidocs/org/apache/commons/units/ByteSize.html
+[ByteUnit]: apidocs/org/apache/commons/units/ByteUnit.html
+[RoundingMode]: https://docs.oracle.com/javase/8/docs/api/java/math/RoundingMode.html
+[RoundingMode.CEILING]: https://docs.oracle.com/javase/8/docs/api/java/math/RoundingMode.html#CEILING
+[RoundingMode.FLOOR]: https://docs.oracle.com/javase/8/docs/api/java/math/RoundingMode.html#FLOOR

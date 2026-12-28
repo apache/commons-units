@@ -81,7 +81,101 @@ limitations under the License.
   </dependencies>
   <build>
     <defaultGoal>clean verify apache-rat:check checkstyle:check spotbugs:check pmd:check javadoc:javadoc</defaultGoal>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <artifactId>maven-javadoc-plugin</artifactId>
+          <configuration>
+            <!-- Use the generated package-info.java at the root of package-guide in place of the source template.
+                 The standalone jar goal needs the generation phase. Run mvn clean generate-sources javadoc:jar. -->
+            <sourcepath>${project.build.sourceDirectory}${path.separator}${project.build.directory}/package-guide</sourcepath>
+            <sourceFileExcludes>
+              <sourceFileExclude>org/apache/commons/units/package-info.java</sourceFileExclude>
+            </sourceFileExcludes>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
     <plugins>
+      <plugin>
+        <groupId>com.ruleoftech</groupId>
+        <artifactId>markdown-page-generator-plugin</artifactId>
+        <!-- Version 2.5.2 uses a Flexmark release that requires Java 11. -->
+        <version>2.4.3</version>
+        <executions>
+          <execution>
+            <id>render-package-guide</id>
+            <phase>initialize</phase>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputDirectory>${project.basedir}/src/site/markdown</inputDirectory>
+              <outputDirectory>${project.build.directory}/package-guide</outputDirectory>
+              <pegdownExtensions>TABLES,FENCED_CODE_BLOCKS</pegdownExtensions>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>prepare-package-javadoc</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <!-- An incremental build may still have HTML from a previous render. -->
+                <available file="${project.basedir}/src/site/markdown/index.md" property="package.guide.present"/>
+                <fail unless="package.guide.present" message="Missing src/site/markdown/index.md for the package Javadoc."/>
+                <loadfile property="package.guide" srcFile="${project.build.directory}/package-guide/index.html" encoding="UTF-8">
+                  <filterchain>
+                    <tokenfilter>
+                      <filetokenizer/>
+                      <!-- The doclet supplies the page title. Links now start in the package directory. -->
+                      <replaceregex pattern="^\s*(?:&lt;!--.*?--&gt;\s*)+" replace="" flags="s"/>
+                      <replaceregex pattern="^&lt;h1&gt;.*?&lt;/h1&gt;\s*" replace="" flags="s"/>
+                      <replacestring from='href="apidocs/org/apache/commons/units/' to='href="'/>
+                      <replacestring from='href="proposal.md"' to='href="${project.url}proposal.html"'/>
+                      <!-- Resolve method names linked to their declaring type using this JDK's anchor syntax. -->
+                      <replaceregex pattern='&lt;a href="(\w+)\.html"&gt;&lt;code&gt;((?:\w+\.)?(\w+)\([^&lt;]*\))&lt;/code&gt;&lt;/a&gt;'
+                        replace="{@link org.apache.commons.units.\1#\3 \2}" flags="g"/>
+                      <!-- Put Flexmark's trailing captions first and use HTML5 table alignment. -->
+                      <replaceregex pattern="&lt;table&gt;(.*?)(&lt;caption&gt;.*?&lt;/caption&gt;)\s*&lt;/table&gt;"
+                        replace='&lt;table class="striped"&gt;\2\1&lt;/table&gt;' flags="gs"/>
+                      <replacestring from='align="right"' to='style="text-align: right;"'/>
+                      <replacestring from="*/" to="*&amp;#47;"/>
+                    </tokenfilter>
+                  </filterchain>
+                </loadfile>
+                <fail unless="package.guide" message="The package guide in src/site/markdown/index.md is empty."/>
+                <property name="package.info" location="${project.build.directory}/package-guide/package-info.java"/>
+                <copy file="${project.build.sourceDirectory}/org/apache/commons/units/package-info.java"
+                    tofile="${package.info}" encoding="UTF-8" overwrite="true">
+                  <filterchain>
+                    <tokenfilter>
+                      <!-- Replace the one-line source summary with the full guide. -->
+                      <replaceregex pattern="&lt;!-- package-guide --&gt;.*" replace="@guide@"/>
+                      <replacestring from="@guide@" to="${package.guide}"/>
+                    </tokenfilter>
+                  </filterchain>
+                </copy>
+                <loadfile property="package.info.text" srcFile="${package.info}" encoding="UTF-8"/>
+                <fail message="The guide was not inserted. Check the package-guide marker in package-info.java.">
+                  <condition>
+                    <not>
+                      <contains string="${package.info.text}" substring="${package.guide}"/>
+                    </not>
+                  </condition>
+                </fail>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <artifactId>maven-assembly-plugin</artifactId>
         <configuration>
